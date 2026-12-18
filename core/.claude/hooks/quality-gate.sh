@@ -27,7 +27,10 @@ fi
 
 case "$file" in
   *.ts | *.mts | *.cts | *.tsx | *.js | *.mjs | *.cjs | *.vue | *.rs)
-    if ! report=$(node scripts/lint-suppressions.ts "$file" 2>&1); then
+    # The edited repository's own guard; the session project's one when that repository has none.
+    script=scripts/lint-suppressions.ts
+    [ -f "$script" ] || script=${CLAUDE_PROJECT_DIR:-$root}/scripts/lint-suppressions.ts
+    if ! report=$(node "$script" "$file" 2>&1); then
       printf 'Lint suppression in %s. Remove it or ask the human for a recorded exception:\n%s\n' "$file" "$report" >&2
       exit 2
     fi ;;
