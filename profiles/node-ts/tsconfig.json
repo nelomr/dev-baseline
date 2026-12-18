@@ -1,0 +1,4 @@
+{
+  "extends": "./tsconfig.base.json",
+  "exclude": [".stryker-tmp", "reports", "node_modules"]
+}

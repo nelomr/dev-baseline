@@ -1,0 +1,3 @@
+# vite-plus ships its own Vite build; every `vite` resolves to it (as in the source project).
+overrides:
+  vite@*: npm:@voidzero-dev/vite-plus-core@8.4.2000

@@ -1,0 +1,23 @@
+{
+  "permissions": {
+    "deny": [
+      "Bash(npx impeccable*)",
+      "Bash(npx -y impeccable*)",
+      "Bash(pnpm dlx impeccable*)",
+      "Bash(pnpx impeccable*)",
+      "Bash(*skills/impeccable/scripts/*)",
+      "Bash(impeccable *)",
+      "Bash(*impeccable.style*)",
+      "WebFetch(domain:impeccable.style)",
+      "WebFetch(domain:api.impeccable.style)"
+    ]
+  },
+  "env": {
+    "IMPECCABLE_NO_UPDATE_CHECK": "1",
+    "IMPECCABLE_OFFLINE": "1",
+    "IMPECCABLE_HOOK_DISABLED": "1",
+    "IMPECCABLE_PRO": "off",
+    "IMPECCABLE_NO_SIGN_IN_OFFER": "1",
+    "IMPECCABLE_NO_TELEMETRY": "1"
+  }
+}

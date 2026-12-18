@@ -1,0 +1,12 @@
+#!/bin/sh
+# Leak scan of every commit being pushed (git passes "<local ref> <local sha> <remote ref> <remote sha>").
+zero=0000000000000000000000000000000000000000
+while read -r _ local_sha _ remote_sha; do
+  [ "$local_sha" = "$zero" ] && continue
+  if [ "$remote_sha" = "$zero" ]; then
+    range="$local_sha --not --remotes"
+  else
+    range="$remote_sha..$local_sha"
+  fi
+  gitleaks git --log-opts="$range" --redact --no-banner --config .gitleaks.toml || exit 1
+done

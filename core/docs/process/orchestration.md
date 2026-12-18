@@ -1,0 +1,149 @@
+# Orchestration
+
+How SDD work runs in this repository. Read by the orchestrator (the main session); sub-agents get the
+parts they need through their prompt.
+
+## Roles
+
+- **Orchestrator** (main session): plans, delegates, verifies reports (see "No duplicate checks"), asks the human and
+  records the answers. It never writes SDD artifacts, tests or production code. Its own writes are the
+  progress records below and process documents the human asks for.
+- **Sub-agents** (plain Agent tool, `general-purpose`): each runs exactly one phase with its skill.
+
+| Phase                                                       | Skill                     |
+| ----------------------------------------------------------- | ------------------------- |
+| explore                                                     | `openspec-explore`        |
+| propose (proposal, specs, design, tasks) or artifact rework | `openspec-propose`        |
+| apply: tests-only writer, code-only writer                  | `openspec-apply-change`   |
+| verify / review                                             | `openspec-verify-change`  |
+| sync                                                        | `openspec-sync-specs`     |
+| archive                                                     | `openspec-archive-change` |
+
+## Model and effort per task
+
+Every delegation sets `model` and `effort` from this table (human decision 2026-12-14); the choice is
+recorded in `progress/group-N.md`.
+
+| Task                                                                    | Model  | Effort |
+| ----------------------------------------------------------------------- | ------ | ------ |
+| Explore or search (read-only)                                           | Sonnet | medium |
+| Proposal, specs, design                                                 | Opus   | high   |
+| Docs, config, CI, tooling (single writer)                               | Sonnet | medium |
+| Mechanical edits (renames, formatting)                                  | Haiku  | low    |
+| Tests-only writer                                                       | Sonnet | high   |
+| Code-only writer                                                        | Sonnet | medium |
+| Tests or code in security or calculation areas (vault, signatures, ACL) | Opus   | high   |
+| Verify and group review                                                 | Opus   | high   |
+| Security or architecture audit (asked by the human)                     | Fable  | high   |
+
+Escalation: a task that fails verification twice re-runs one step higher (medium → high, Sonnet → Opus).
+
+## Delegation prompt
+
+Every prompt contains:
+
+1. Proof of reading: the first two tool calls are `cat -n .claude/skills/<skill>/SKILL.md` and
+   `cat -n CLAUDE.md`, each a standalone Bash call (never chained or piped); the report quotes two lines
+   of each by number. The orchestrator checks both before reading the report; a missing call rejects it.
+2. The change name, task ids, the files the agent may touch and the spec scenarios that are the contract.
+3. The `docs/architecture/*` files the task needs, by name (never "read all").
+4. The scope rules of CLAUDE.md section 8, quoted, including stop-and-report on any gap.
+5. For writers: run `pnpm leaks` (and the gates the task touches) before reporting; never commit or push.
+   Never `git stash`. No git that deletes or discards anything (`reset --hard`, `restore`, `checkout --`,
+   `clean`, `rm`, deleting branches/tags…) without the human's explicit permission.
+6. The report lists every decision not taken verbatim from the artifacts (expected: none).
+
+## Apply: gap review per group
+
+The first step of every task group, before any apply agent runs: a read-only agent (explore row of the
+model table) audits the whole group against the artifacts and the current repo, and lists every point an
+apply agent would have to decide that the artifacts do not settle (values, paths, names, matching rules,
+conflicts between tasks.md, design.md and the repo). The orchestrator asks the human each gap one at a
+time, records the answers in `progress/decisions.md`, has the artifacts reworked (`openspec-propose`),
+checks the rework diff against the recorded answers and starts the group. One audit per group, never a
+second pass; a gap the rework agent itself reports is asked the same way. Apply agents execute; they
+never choose.
+
+## Apply: flow per task
+
+Before each task group the orchestrator records in `progress/group-N.md` which flow each task gets:
+
+- **TDD by role split** (below): tasks with behavior, security, calculation or persistent formats.
+- **Single writer, no TDD**: documentation, skills, config, CI and tooling with no behavior. One agent
+  writes; the orchestrator verifies with the gates and the task's own check (a command, a CI run, a
+  rendered doc).
+
+## Test value
+
+Tests and mutation kills are judged by what they guard, not by how many there are. Every test asserts
+an observable outcome that a spec scenario or a recorded decision names, and must fail if that outcome
+breaks. Tests that duplicate another test's guard, assert implementation details, or exist only to raise
+a count or coverage are not written. When reviewing a red or a group, the orchestrator rejects them.
+Human decision 2026-12-14.
+
+## TDD by role split
+
+1. Tests-only agent (edits only test files) writes the scenario tests.
+   If the module under test does not exist yet, the code-only agent first adds a stub that only exports
+   the signature with a neutral return value, so that the red comes from an assertion and not from a
+   missing import (CLAUDE.md section 6).
+2. The orchestrator runs them, confirms red for the right reason (an assertion, not a missing import)
+   and snapshots the hash of the test files.
+3. Code-only agent (never edits test files) makes them green.
+4. The orchestrator re-checks the test hash, runs the gates and, where CLAUDE.md section 6 requires it,
+   the mutation run.
+
+### Mutation runs
+
+- **What**: the areas CLAUDE.md section 6 makes mandatory (calculation and security code); tasks.md
+  marks them. Never for UI, thin adapters, table-generated output or tasks without TDD.
+- **When**: once per marked task, after green and refactor, before the task is ticked. Scoped to what
+  the task changed (`pnpm mutate <area>`, `cargo mutants --package <crate> --in-diff`); a full-package
+  run only at the group close if several tasks touched the same area.
+- **Who**: the orchestrator runs it (in the background, no other heavy run at the same time).
+- **Meaningful scope**: a mutation run targets logic that decides an outcome (validation, parsing,
+  limits, amounts, signature and permission checks). Area globs (`scripts/mutate/areas.ts`) and
+  `cargo mutants` file filters list those files only, never wiring, type-only files, re-exports or
+  constants tables; that is why assembly and behavior live in separate files. A killing test asserts
+  an observable outcome named by a spec scenario, never an internal detail written only to kill a
+  mutant.
+- **Survivors**: Stryker breaks below 100 % and cargo-mutants fails on any missed mutant. The
+  tests-only agent writes a test that kills each one; the orchestrator re-runs until none survives.
+- **Equivalents** (a mutant that cannot change any observable outcome): recorded in
+  `progress/group-N.md` with the reason and approved by the human; then annotated at the line
+  (`// Stryker disable next-line <mutator>: <reason>`, `#[mutants::skip] // <reason>` in Rust). Never
+  silenced in config or by narrowing the globs.
+
+One writer at a time on the tree. A task that fails verification twice re-runs one effort level higher.
+
+## No duplicate checks
+
+A check (a gate, a full suite, a validation) that an agent ran and reported passing is not run again
+while the tree it ran on is unchanged; the report must quote its command and output. Only a check that
+was not run, failed, or covers files changed after it is run again, and only for those files when the
+tool allows it. The orchestrator confirms the tree is unchanged with `git status` and `git diff`, which
+cost nothing, and never re-runs a suite to double-check a passing report. Human decision 2026-12-14.
+
+## Progress records
+
+Kept in the change folder, written only by the orchestrator:
+
+- `apply-progress.md` starts with **Resume for the next session**: at most 8 KB, rewritten in place at
+  every step. It holds where the change stands, the next task, the human's standing conditions and
+  pointers to records. A new session reads only this block before acting.
+- `progress/decisions.md`: every human answer, verbatim with date, and where it was written into the
+  artifacts.
+- `progress/group-N.md`: per task group, the flow assessment, red and green evidence, mutation results,
+  review findings and fixes.
+- `progress/resume-history.md`: earlier Resume text, moved verbatim when the block passes 8 KB.
+
+## Human questions
+
+On any gap, conflict or decision not covered by the artifacts the orchestrator stops, asks the human one
+question at a time, records the answer in `progress/decisions.md` and the artifacts, then resumes.
+
+Standing approval (human decision 2026-12-14): a recommendation that improves on or matches what
+exists or was already proposed is applied without asking, once it has been checked against the code
+and/or the official documentation. It is recorded in `progress/decisions.md` with its evidence and
+marked "standing approval". A recommendation that weakens a gate, changes scope or has no such
+evidence is still a question.

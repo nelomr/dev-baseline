@@ -1,0 +1,40 @@
+# Logs
+logs
+*.log
+pnpm-debug.log*
+
+node_modules
+dist
+*.local
+
+# dotenv environment variable files
+.env
+.env.*
+!.env.example
+
+# Editor directories and files
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+.idea
+.DS_Store
+
+# AI agent local files
+.claude/worktrees/
+.claude/settings.local.json
+
+# Rust build output
+target/
+
+# Mutation testing sandbox and reports
+.stryker-tmp/
+reports/
+mutants.out*/
+
+# Coverage
+coverage/
+
+# Secrets and key material
+*.key
+*.pem
+*.p12

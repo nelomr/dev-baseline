@@ -1,0 +1,42 @@
+name: lite
+version: 1
+description: Lite workflow for changes without behavior (tooling, CI, config, docs, dependency bumps) - proposal → tasks
+artifacts:
+  - id: proposal
+    generates: proposal.md
+    description: Short proposal for a change with no behavior change
+    template: proposal.md
+    instruction: |
+      Create a short proposal (under one page) with the sections of the template.
+
+      This schema is only for changes that meet the lite criteria in openspec/config.yaml
+      (no new or changed behavior, no security logic, no calculation code, no persistent
+      or signed format). The "Why lite" section must name the criterion that applies.
+      If any doubt exists, stop: the change uses the default `spec-driven` schema instead.
+
+      A lite change has no specs: its `.openspec.yaml` must set `skip_specs: true`.
+      Do not invent requirements.
+    requires: []
+
+  - id: tasks
+    generates: tasks.md
+    description: Implementation checklist with trackable tasks
+    template: tasks.md
+    instruction: |
+      Create the task list from the proposal.
+
+      - Group tasks under ## numbered headings; each task is a checkbox `- [ ] X.Y description`.
+      - Each task states how to verify it (a command, a gate, an observable result).
+      - Order tasks by dependency; keep each small enough for one session.
+      - Name per group the docs/architecture files an implementer must read.
+      - A final group runs the gates the change touches (vp check, vp test, pnpm leaks and,
+        once crates exist, the Rust commands).
+    requires:
+      - proposal
+
+apply:
+  requires: [ tasks ]
+  tracks: tasks.md
+  instruction: |
+    Read the proposal and tasks, work through pending tasks, mark complete as you go.
+    Pause if you hit blockers or need clarification.

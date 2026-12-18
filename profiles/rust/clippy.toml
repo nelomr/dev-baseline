@@ -1,0 +1,15 @@
+# Limits mirror the TS gates (CLAUDE.md, "Quality gates"). File length has no clippy lint:
+# scripts/rs-file-lines.ts enforces 600 code lines per .rs file.
+cognitive-complexity-threshold = 8
+too-many-lines-threshold = 60
+too-many-arguments-threshold = 5
+excessive-nesting-threshold = 4
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true
+allow-indexing-slicing-in-tests = true
+
+# TODO(human): project-specific bans, for example:
+# disallowed-methods = [
+#   { path = "std::process::exit", reason = "return an error to the caller instead" },
+# ]

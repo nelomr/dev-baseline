@@ -1,0 +1,64 @@
+# Versioning: one version kept in sync across the manifests listed in `versioned_files`.
+# TODO(human): add every manifest that carries the version (workspace Cargo.toml, app package.json files,
+# `{ path = "Cargo.lock", dependency = "<crate>" }`, tauri.conf.json...).
+[package]
+versioned_files = ["package.json"]
+changelog = "CHANGELOG.md"
+
+[[workflows]]
+name = "document-change"
+
+[[workflows.steps]]
+type = "CreateChangeFile"
+
+# Version PR flow, run by the `prepare` and `publish` jobs of .github/workflows/ci.yml after the checks
+# are green on main; adapted from the knope recipe "Preview releases with pull requests" to
+# GITHUB_TOKEN (no PAT).
+# 1. prepare-release: the `release` branch at the green main commit, with the bump and the CHANGELOG
+#    section staged. allow_empty: an empty release stages nothing and the job stops (no error).
+[[workflows]]
+name = "prepare-release"
+
+[[workflows.steps]]
+type = "Command"
+command = "git switch --force-create release"
+
+[[workflows.steps]]
+type = "PrepareRelease"
+allow_empty = true
+
+# 2. open-release-pr: run only when step 1 staged a bump. One branch, one PR: the force push replaces the
+#    branch and CreatePullRequest overwrites the title and body of the open PR.
+[[workflows]]
+name = "open-release-pr"
+
+[[workflows.steps]]
+type = "Command"
+command = "git commit -m \"chore: prepare release $version\""
+
+[[workflows.steps]]
+type = "Command"
+command = "git push --force --set-upstream origin release"
+
+[[workflows.steps]]
+type = "CreatePullRequest"
+base = "main"
+
+[workflows.steps.title]
+template = "chore: prepare release $version"
+
+[workflows.steps.body]
+template = "Created by knope. Merging it tags v$version and creates its GitHub Release.\n\n$changelog"
+
+# 3. release: on the merged version PR commit, tag it and create the GitHub Release with its CHANGELOG
+#    section (knope sets target_commitish to HEAD).
+[[workflows]]
+name = "release"
+
+[[workflows.steps]]
+type = "Release"
+
+# TODO(human): set the GitHub owner and repository of {{PROJECT_NAME}}.
+[github]
+owner = "OWNER"
+repo = "{{PROJECT_NAME}}"

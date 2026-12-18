@@ -1,0 +1,2 @@
+# Mutation runs use the project's Rust test runner
+test_tool = "nextest"

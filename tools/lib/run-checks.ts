@@ -1,0 +1,79 @@
+// Evaluates manifest checks against a target repo and its baseline sources.
+
+import type { Check } from './manifest.ts';
+
+export interface CheckResult {
+  id: string;
+  ok: boolean;
+  detail: string;
+}
+
+type Read = (path: string) => string | undefined;
+type ReadSource = (path: string) => string;
+type Verdict = { ok: boolean; detail: string };
+
+const pass: Verdict = { ok: true, detail: '' };
+const fail = (detail: string): Verdict => ({ ok: false, detail });
+
+export function runChecks(
+  checks: readonly Check[],
+  read: Read,
+  readSource: ReadSource,
+): CheckResult[] {
+  return checks.map((check) => ({ id: check.id, ...evaluate(check, read, readSource) }));
+}
+
+function evaluate(check: Check, read: Read, readSource: ReadSource): Verdict {
+  const content = read(check.path);
+  if (check.kind === 'absent') return content === undefined ? pass : fail(`${check.path} exists`);
+  if (content === undefined) return fail(`${check.path} is missing`);
+  switch (check.kind) {
+    case 'file-exists':
+      return pass;
+    case 'file-equals':
+      return content === readSource(check.src) ? pass : fail(`${check.path} differs from baseline ${check.src}`);
+    case 'json-includes':
+      return jsonIncludes(content, check.path, check.pointer, check.values);
+    case 'text-includes':
+      return missingValues(check.values, (v) => content.includes(v), check.path);
+    case 'max-lines':
+      return maxLines(content, check.path, check.max);
+  }
+}
+
+function missingValues(values: readonly string[], has: (v: string) => boolean, path: string): Verdict {
+  const missing = values.filter((value) => !has(value));
+  return missing.length === 0 ? pass : fail(`${path} lacks: ${missing.join(', ')}`);
+}
+
+function maxLines(content: string, path: string, max: number): Verdict {
+  const lines = content.split('\n');
+  const count = content.endsWith('\n') ? lines.length - 1 : lines.length;
+  return count <= max ? pass : fail(`${path} has ${count} lines, max ${max}`);
+}
+
+function jsonIncludes(content: string, path: string, pointer: string, values: readonly string[]): Verdict {
+  const parsed = parseJson(content);
+  if (!parsed.ok) return fail(`${path} is not valid JSON`);
+  const target = followPointer(parsed.value, pointer);
+  if (!Array.isArray(target)) return fail(`${path} has no array at ${pointer}`);
+  return missingValues(values, (v) => target.includes(v), `${path} ${pointer}`);
+}
+
+function parseJson(content: string): { ok: true; value: unknown } | { ok: false } {
+  try {
+    return { ok: true, value: JSON.parse(content) };
+  } catch {
+    return { ok: false };
+  }
+}
+
+function followPointer(root: unknown, pointer: string): unknown {
+  const keys = pointer.split('/').slice(1).map((k) => k.replaceAll('~1', '/').replaceAll('~0', '~'));
+  let current = root;
+  for (const key of keys) {
+    if (current === null || typeof current !== 'object') return undefined;
+    current = (current as Record<string, unknown>)[key];
+  }
+  return current;
+}
