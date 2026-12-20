@@ -32,6 +32,8 @@ Each rule is one line, followed by the reason. A rule changes only by a new huma
   Why: a repeated run proves nothing new and costs minutes (see "No duplicate checks" in `orchestration.md`).
 - **Check every recommendation against real data, official documentation and code; flag estimates as estimates.**
   Why: an unchecked recommendation is an opinion, and the human decides on evidence.
+- **Every proposal passes the proposal check of `orchestration.md` (code, official docs, standards, scalable, maintainable, secure, no over-engineering); a past decision, the human's included, yields to a simpler option that is as secure and maintainable, recorded with its reason (human decision 2026-12-20).**
+  Why: a recommendation that skipped one of those checks is how a wrong option reaches the human, and a decision kept only because it was taken first blocks a better one.
 
 ## Models and delegation
 

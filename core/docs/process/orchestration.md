@@ -19,6 +19,29 @@ parts they need through their prompt.
 | sync                                                        | `openspec-sync-specs`     |
 | archive                                                     | `openspec-archive-change` |
 
+## Proposal check
+
+Before the orchestrator recommends, accepts or records any option (a gap answer, an artifact rework, a
+design choice, a sub-agent's proposal), it answers each question below with evidence, in the proposal
+itself:
+
+1. **Code**: checked against the current code of every repository it touches (names, signatures, call
+   sites, existing patterns)?
+2. **Official docs**: checked against the official documentation of the languages, libraries and tools,
+   at the pinned versions?
+3. **Standards**: matches the relevant standards (RFCs, OWASP/CWE, platform and API guidelines) and the
+   repository's own specs and docs?
+4. **Scalable**: still holds when the counts grow (modules, verticals, files, platforms, users)?
+5. **Maintainable**: follows the existing patterns and adds no surface that must be kept in sync?
+6. **Secure**: opens no new way to leak, bypass or misuse a secret or a check; deny by default?
+7. **No over-engineering**: builds nothing for a need no spec or decision names; it is the simplest
+   option that passes 1-6?
+
+An answer that is an estimate says so; a question that cannot be answered yet stops the proposal until
+it can. Past decisions, the human's included, are not frozen: when the check finds a simpler option that
+is as secure and maintainable, the orchestrator switches to it and records why in
+`progress/decisions.md` (human decision 2026-12-20).
+
 ## Model and effort per task
 
 Every delegation sets `model` and `effort` from this table (human decision 2026-12-14); the choice is
@@ -52,6 +75,8 @@ Every prompt contains:
    Never `git stash`. No git that deletes or discards anything (`reset --hard`, `restore`, `checkout --`,
    `clean`, `rm`, deleting branches/tags…) without the human's explicit permission.
 6. The report lists every decision not taken verbatim from the artifacts (expected: none).
+7. For gap-review, explore and propose agents: every option they write passes the "Proposal check"
+   above, with its evidence.
 
 ## Apply: gap review per group
 
