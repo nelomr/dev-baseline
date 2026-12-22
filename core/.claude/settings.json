@@ -20,7 +20,8 @@
       "Edit(/.claude/hooks/**)",
       "Edit(/.claude/settings.json)",
       "Edit(/.claude/settings.local.json)",
-      "Edit(/scripts/lint-suppressions/exceptions.json)"
+      "Edit(/scripts/lint-suppressions/exceptions.json)",
+      "Edit(/.baseline.json)"
     ],
     "ask": [
       "Bash(git branch -d *)",

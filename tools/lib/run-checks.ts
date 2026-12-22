@@ -1,11 +1,12 @@
 // Evaluates manifest checks against a target repo and its baseline sources.
 
-import type { Check } from './manifest.ts';
+import type { Check, LimitCheck } from './manifest.ts';
 
 export interface CheckResult {
   id: string;
   ok: boolean;
   detail: string;
+  skipped?: true;
 }
 
 type Read = (path: string) => string | undefined;
@@ -20,7 +21,13 @@ export function runChecks(
   read: Read,
   readSource: ReadSource,
 ): CheckResult[] {
-  return checks.map((check) => ({ id: check.id, ...evaluate(check, read, readSource) }));
+  return checks.map((check) => {
+    const probe = check.applies?.exists;
+    if (probe !== undefined && read(probe) === undefined) {
+      return { id: check.id, ok: true, detail: `not applicable: no ${probe}`, skipped: true };
+    }
+    return { id: check.id, ...evaluate(check, read, readSource) };
+  });
 }
 
 function evaluate(check: Check, read: Read, readSource: ReadSource): Verdict {
@@ -38,6 +45,8 @@ function evaluate(check: Check, read: Read, readSource: ReadSource): Verdict {
       return missingValues(check.values, (v) => content.includes(v), check.path);
     case 'max-lines':
       return maxLines(content, check.path, check.max);
+    case 'limit':
+      return limit(content, check);
   }
 }
 
@@ -50,6 +59,16 @@ function maxLines(content: string, path: string, max: number): Verdict {
   const lines = content.split('\n');
   const count = content.endsWith('\n') ? lines.length - 1 : lines.length;
   return count <= max ? pass : fail(`${path} has ${count} lines, max ${max}`);
+}
+
+function limit(content: string, check: LimitCheck): Verdict {
+  const raw = new RegExp(check.extract, 'm').exec(content)?.[1];
+  const value = Number(raw);
+  if (!raw || Number.isNaN(value)) {
+    return fail(`${check.path} has no number for ${check.extract}`);
+  }
+  if ('max' in check) return value <= check.max ? pass : fail(`${check.path} has ${value}, max ${check.max}`);
+  return value >= check.min ? pass : fail(`${check.path} has ${value}, min ${check.min}`);
 }
 
 function jsonIncludes(content: string, path: string, pointer: string, values: readonly string[]): Verdict {

@@ -5,6 +5,8 @@ export interface CheckBase {
   id: string;
   why: string;
   path: string;
+  // The check runs only when this file exists in the target; otherwise it is skipped.
+  applies?: { exists: string };
 }
 
 export interface FileExistsCheck extends CheckBase {
@@ -36,13 +38,21 @@ export interface AbsentCheck extends CheckBase {
   kind: 'absent';
 }
 
+// A number read from the file: the first capture group of `extract` (multiline regex, first match).
+// A stricter value passes.
+export type LimitCheck = CheckBase & {
+  kind: 'limit';
+  extract: string;
+} & ({ max: number } | { min: number });
+
 export type Check =
   | FileExistsCheck
   | FileEqualsCheck
   | JsonIncludesCheck
   | TextIncludesCheck
   | MaxLinesCheck
-  | AbsentCheck;
+  | AbsentCheck
+  | LimitCheck;
 
 export interface FileEntry {
   src: string;

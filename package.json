@@ -1,1 +1,1 @@
-{"name":"dev-baseline","private":true,"type":"module","scripts":{"test":"node --test tools/tests/","init":"node tools/init.ts","check":"node tools/check.ts"}}
+{"name":"dev-baseline","private":true,"license":"MIT","type":"module","scripts":{"test":"node --test tools/tests/ fixtures/","init":"node tools/init.ts","check":"node tools/check.ts"}}

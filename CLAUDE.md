@@ -39,5 +39,5 @@ conflict, follow this file silently.
   file changes the baseline for every repo, so it is a human decision.
 - Copy unchanged files with `cp`; do not retype them. Generalise only what is project-specific.
 - Tools: pure logic in `tools/lib/*.ts` (no `node:` imports, erasable TS), tests in `tools/tests/`
-  (`node --test tools/tests/`); `tools/init.ts` and `tools/check.ts` only parse args, do I/O and print.
+  and end-to-end cases in `fixtures/` (`node --test tools/tests/ fixtures/`); `tools/init.ts` and `tools/check.ts` only parse args, do I/O and print.
 - Do not add dependencies or tooling for this repository itself until the human asks for them.

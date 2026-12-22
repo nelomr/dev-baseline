@@ -160,3 +160,48 @@ test('absent: ok iff the file does not exist', () => {
   assert.equal(present?.ok, false);
   assert.notEqual(present?.detail, '');
 });
+
+const limitOf = (id: string, bound: { max: number } | { min: number }, extract = '^size = (\\S+)'): Check =>
+  ({ ...base, id, kind: 'limit', path: 'c.toml', extract, ...bound });
+
+test('limit: max accepts an equal or stricter value and rejects a looser one', () => {
+  const okFor = (value: string): boolean | undefined =>
+    runChecks([limitOf('l', { max: 600 })], readerOf({ 'c.toml': `size = ${value}\n` }), noSource)[0]?.ok;
+  assert.deepEqual(['600', '500', '601'].map(okFor), [true, true, false]);
+});
+
+test('limit: min accepts an equal or stricter value and rejects a looser one', () => {
+  const okFor = (value: string): boolean | undefined =>
+    runChecks([limitOf('l', { min: 90 })], readerOf({ 'c.toml': `size = ${value}\n` }), noSource)[0]?.ok;
+  assert.deepEqual(['90', '100', '89'].map(okFor), [true, true, false]);
+});
+
+test('limit: no match, a non-number or a missing file is not ok, and a failure names both values', () => {
+  const run = (files: Record<string, string>) =>
+    runChecks([limitOf('l', { max: 600 })], readerOf(files), noSource)[0];
+  assert.equal(run({ 'c.toml': '# size = 5\n' })?.ok, false);
+  assert.match(run({ 'c.toml': 'size = big\n' })?.detail ?? '', /has no number/);
+  const [empty] = runChecks([limitOf('l', { max: 600 }, '^size = (\\d*)')], readerOf({ 'c.toml': 'size = \n' }), noSource);
+  assert.equal(empty?.ok, false);
+  assert.equal(run({})?.ok, false);
+  assert.match(run({ 'c.toml': 'size = 700\n' })?.detail ?? '', /700.*600/);
+});
+
+test('limit: anchors match at any line start and the first match decides', () => {
+  const [result] = runChecks(
+    [limitOf('l', { max: 600 })],
+    readerOf({ 'c.toml': 'other = 1\nsize = 500\nsize = 900\n' }),
+    noSource,
+  );
+  assert.equal(result?.ok, true);
+});
+
+test('applies: a check whose probe file is absent is skipped, never evaluated', () => {
+  const check: Check = { ...base, id: 'a', kind: 'file-exists', path: 'x', applies: { exists: 'Cargo.toml' } };
+  const [skipped] = runChecks([check], readerOf({}), noSource);
+  assert.equal(skipped?.skipped, true);
+  assert.match(skipped?.detail ?? '', /Cargo\.toml/);
+  const [evaluated] = runChecks([check], readerOf({ 'Cargo.toml': '' }), noSource);
+  assert.equal(evaluated?.skipped, undefined);
+  assert.equal(evaluated?.ok, false);
+});

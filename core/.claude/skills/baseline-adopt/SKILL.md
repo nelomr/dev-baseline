@@ -3,9 +3,9 @@ name: baseline-adopt
 description: Check this repository against the dev-baseline and bring it up to it. Use when the human asks to adopt, update to, or check against the baseline, or when `.baseline.json` is older than the dev-baseline version.
 ---
 
-The dev-baseline is a separate local checkout (default `~/proyectos/dev-baseline`; if it is not there,
-ask the human for the path). It holds `baseline.json` (profiles, files, checks) and two tools:
-`tools/check.ts` reports which rules this repository fails, `tools/init.ts` starts new repositories.
+The dev-baseline is a separate local checkout; ask the human for its path when you do not know
+it. It holds `baseline.json` (profiles, files, checks) and two tools: `tools/check.ts` reports which rules
+this repository fails, `tools/init.ts` starts new repositories.
 
 ## 1. Diagnose
 
@@ -29,17 +29,21 @@ each rule, the fix follows from its kind:
   as is. If this repository has its own version, show the diff and ask which to keep.
 - `json-includes` on `.claude/settings.json`: add the missing entries; never remove existing ones.
 - `text-includes`: add the missing text where it belongs (a CLAUDE.md section, a CI step, a script).
+- `limit`: tighten the value to the baseline's; a stricter one already passes.
 - `max-lines`: move detail to an indexed doc and leave a one-line pointer.
 
 Project-specific content (product, architecture, domain rules) stays: the baseline only adds what is
 generic. A rule this repository has a recorded reason to break is a question to the human, never a
-silent skip.
+silent skip. If the human accepts the exception, propose a waiver for them to add to `.baseline.json`:
+`{ "policy": "<check id>", "reason": "...", "owner": "human", "date": "YYYY-MM-DD", "review_by": "YYYY-MM-DD" }`,
+with `review_by` at most 6 months after `date`.
 
 ## 3. Apply and close
 
 Apply the tasks through the usual flow of `docs/process/orchestration.md`, then re-run the check until
-it reports no failures, and write `.baseline.json` with the dev-baseline `version` and the profiles
-used. Report the check output before and after.
+it reports no failures. `.baseline.json` is the human's file (agents are denied editing it): give them
+its content to paste, with the dev-baseline `version`, the profiles used and the agreed waivers. Report
+the check output before and after.
 
 Never weaken a gate to pass a check, never edit the dev-baseline from here, and never delete or
 overwrite a file of this repository without the human's yes.

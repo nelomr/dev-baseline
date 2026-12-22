@@ -1,5 +1,5 @@
 {
-  "version": "0.1.0",
+  "version": "0.2.0",
   "placeholders": [
     "PROJECT_NAME",
     "PROJECT_CONTEXT",
@@ -280,9 +280,10 @@
             "Edit(/.claude/hooks/**)",
             "Edit(/.claude/settings.json)",
             "Edit(/.claude/settings.local.json)",
-            "Edit(/scripts/lint-suppressions/exceptions.json)"
+            "Edit(/scripts/lint-suppressions/exceptions.json)",
+            "Edit(/.baseline.json)"
           ],
-          "why": "Agents must not edit their own guard rails or approve their own lint exceptions."
+          "why": "Agents must not edit their own guard rails or approve their own lint exceptions and waivers."
         },
         {
           "id": "core.settings-ask-git",
@@ -447,10 +448,21 @@
           "path": ".gitignore",
           "values": [
             ".env",
-            ".claude/settings.local.json",
-            "node_modules"
+            ".claude/settings.local.json"
           ],
           "why": "Secrets and local agent settings are never committed."
+        },
+        {
+          "id": "core.gitignore-node",
+          "kind": "text-includes",
+          "path": ".gitignore",
+          "applies": {
+            "exists": "package.json"
+          },
+          "values": [
+            "node_modules"
+          ],
+          "why": "Installed packages are never committed."
         },
         {
           "id": "core.skill-baseline-adopt",
@@ -554,17 +566,51 @@
           "why": "Strict TypeScript options must not drift."
         },
         {
-          "id": "node-ts.lint-limits",
-          "kind": "text-includes",
+          "id": "node-ts.lint-limits.complexity",
+          "kind": "limit",
           "path": "vite.config.ts",
-          "values": [
-            "complexity: [\"error\", 8]",
-            "\"max-depth\": [\"error\", 2]",
-            "max: 600",
-            "\"max-statements\": [\"error\", 25]",
-            "\"max-params\": [\"error\", 5]",
-            "\"max-nested-callbacks\": [\"error\", 3]"
-          ],
+          "extract": "^\\s*\"?complexity\"?:\\s*\\[\"error\",\\s*(\\d+)",
+          "max": 8,
+          "why": "Size and complexity limits are never weakened."
+        },
+        {
+          "id": "node-ts.lint-limits.max-depth",
+          "kind": "limit",
+          "path": "vite.config.ts",
+          "extract": "^\\s*\"?max-depth\"?:\\s*\\[\"error\",\\s*(\\d+)",
+          "max": 2,
+          "why": "Size and complexity limits are never weakened."
+        },
+        {
+          "id": "node-ts.lint-limits.max-lines",
+          "kind": "limit",
+          "path": "vite.config.ts",
+          "extract": "^\\s*\"max-lines\":\\s*\\[\"error\",\\s*\\{\\s*max:\\s*(\\d+)",
+          "max": 600,
+          "why": "Size and complexity limits are never weakened."
+        },
+        {
+          "id": "node-ts.lint-limits.max-statements",
+          "kind": "limit",
+          "path": "vite.config.ts",
+          "extract": "^\\s*\"?max-statements\"?:\\s*\\[\"error\",\\s*(\\d+)",
+          "max": 25,
+          "why": "Size and complexity limits are never weakened."
+        },
+        {
+          "id": "node-ts.lint-limits.max-params",
+          "kind": "limit",
+          "path": "vite.config.ts",
+          "extract": "^\\s*\"?max-params\"?:\\s*\\[\"error\",\\s*(\\d+)",
+          "max": 5,
+          "why": "Size and complexity limits are never weakened."
+        },
+        {
+          "id": "node-ts.lint-limits.max-nested-callbacks",
+          "kind": "limit",
+          "path": "vite.config.ts",
+          "extract": "^\\s*\"?max-nested-callbacks\"?:\\s*\\[\"error\",\\s*(\\d+)",
+          "max": 3,
           "why": "Size and complexity limits are never weakened."
         },
         {
@@ -581,11 +627,10 @@
         },
         {
           "id": "node-ts.stryker",
-          "kind": "text-includes",
+          "kind": "limit",
           "path": "stryker.config.mjs",
-          "values": [
-            "break: 100"
-          ],
+          "extract": "\\bbreak:\\s*(\\d+)",
+          "min": 100,
           "why": "Mutation runs break below 100 percent."
         },
         {
@@ -667,14 +712,27 @@
       "gates": "profiles/rust/gates.md",
       "checks": [
         {
-          "id": "rust.clippy-limits",
-          "kind": "text-includes",
+          "id": "rust.clippy-limits.cognitive-complexity",
+          "kind": "limit",
           "path": "clippy.toml",
-          "values": [
-            "cognitive-complexity-threshold = 8",
-            "too-many-lines-threshold = 60",
-            "too-many-arguments-threshold = 5"
-          ],
+          "extract": "^cognitive-complexity-threshold\\s*=\\s*(\\d+)",
+          "max": 8,
+          "why": "Rust limits mirror the TS gates."
+        },
+        {
+          "id": "rust.clippy-limits.too-many-lines",
+          "kind": "limit",
+          "path": "clippy.toml",
+          "extract": "^too-many-lines-threshold\\s*=\\s*(\\d+)",
+          "max": 60,
+          "why": "Rust limits mirror the TS gates."
+        },
+        {
+          "id": "rust.clippy-limits.too-many-arguments",
+          "kind": "limit",
+          "path": "clippy.toml",
+          "extract": "^too-many-arguments-threshold\\s*=\\s*(\\d+)",
+          "max": 5,
           "why": "Rust limits mirror the TS gates."
         },
         {

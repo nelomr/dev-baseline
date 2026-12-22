@@ -44,11 +44,14 @@ case "$file" in
       exit 2
     fi ;;
   *.rs)
-    # Purity scan and file-lines always run; clippy only with cargo and once the workspace has a member
+    # Purity scan and file-lines run when the repo has them; clippy only with cargo and once the workspace has a member
     # (G1-1, G1-3).
     fail=0
-    report=$(node scripts/rs-domain-purity.ts 2>&1) || { fail=1; report="$report
+    report=
+    if [ -f scripts/rs-domain-purity.ts ]; then
+      report=$(node scripts/rs-domain-purity.ts 2>&1) || { fail=1; report="$report
 "; }
+    fi
     if command -v cargo >/dev/null 2>&1; then
       members=$(cargo metadata --no-deps --format-version 1 2>/dev/null | jq -r '.workspace_members | length' 2>/dev/null)
       if [ "$members" != 0 ]; then
@@ -58,8 +61,10 @@ case "$file" in
     else
       printf 'Quality gate: cargo not found, clippy skipped.\n' >&2
     fi
-    out=$(node scripts/rs-file-lines.ts 2>&1) || { fail=1; report="$report$out
+    if [ -f scripts/rs-file-lines.ts ]; then
+      out=$(node scripts/rs-file-lines.ts 2>&1) || { fail=1; report="$report$out
 "; }
+    fi
     if [ "$fail" = 1 ]; then
       printf 'Quality gate failed after editing %s. Refactor before continuing:\n%s\n' "$file" "$report" >&2
       exit 2
