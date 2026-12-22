@@ -6,13 +6,13 @@
   "license": "UNLICENSED",
   "type": "module",
   "scripts": {
-    "prepare": "vp config",
+    "prepare": "vp config --no-hooks && (git config core.hooksPath .githooks || exit 0)",
     "check": "vp check",
     "fmt": "vp fmt",
     "lint": "vp lint",
     "test": "vp test",
-    "leaks": "node scripts/leaks.ts",
-    "suppressions": "node scripts/lint-suppressions.ts",
+    "leaks": "sh scripts/leaks.sh",
+    "suppressions": "sh scripts/lint-suppressions.sh",
     "mutate": "node scripts/mutate.ts",
     "ready": "vp check && vp run leaks && vp run suppressions && vp test"
   },

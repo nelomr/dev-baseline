@@ -54,7 +54,7 @@ jobs:
             else
               node=false
             fi
-            if printf '%s\n' "$files" | grep -E '\.rs$|(^|/)Cargo\.toml$|^Cargo\.lock$|^rust-toolchain\.toml$|^clippy\.toml$|^rustfmt\.toml$|^deny\.toml$|^\.cargo/|^scripts/rs-[^/]*\.ts$|^\.github/workflows/ci\.yml$' >/dev/null; then
+            if printf '%s\n' "$files" | grep -E '\.rs$|(^|/)Cargo\.toml$|^Cargo\.lock$|^rust-toolchain\.toml$|^clippy\.toml$|^rustfmt\.toml$|^deny\.toml$|^\.cargo/|^scripts/[^/]*\.sh$|^\.github/workflows/ci\.yml$' >/dev/null; then
               rust=true
             else
               rust=false
@@ -82,7 +82,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec vp check
-      - run: node scripts/lint-suppressions.ts
+      - run: sh scripts/lint-suppressions.sh
       - run: pnpm exec vp test
       # TODO(human): add the project's build step here when it has one (for example `pnpm build`).
       - uses: knope-dev/action@19617851f9f13ab2f27a05989c55efb18aca3675 # v2.1.2
@@ -101,12 +101,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
       # TODO(human): install system packages or build artifacts the crates need, when any.
       # The toolchain comes from rust-toolchain.toml; rustup installs it on first use.
       - run: rustup toolchain install
@@ -119,10 +113,10 @@ jobs:
       - run: cargo clippy --all-targets -- -D warnings
       - run: cargo nextest run --workspace
       - run: cargo deny check
-      - run: node scripts/rs-file-lines.ts
-      - run: node scripts/rs-domain-purity.ts
-      - run: node scripts/lint-suppressions.ts
-      - run: node scripts/rs-crate-graph.ts
+      - run: sh scripts/rs-file-lines.sh
+      - run: sh scripts/rs-domain-purity.sh
+      - run: sh scripts/lint-suppressions.sh
+      - run: sh scripts/rs-crate-graph.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: crate-graph
@@ -144,9 +138,6 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .nvmrc
       - name: Install gitleaks
         run: |
           archive="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"

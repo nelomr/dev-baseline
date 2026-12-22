@@ -29,8 +29,7 @@ artifacts:
       - Each task states how to verify it (a command, a gate, an observable result).
       - Order tasks by dependency; keep each small enough for one session.
       - Name per group the docs/architecture files an implementer must read.
-      - A final group runs the gates the change touches (vp check, vp test, pnpm leaks and,
-        once crates exist, the Rust commands).
+      - A final group runs the gates the change touches (the commands listed in CLAUDE.md).
     requires:
       - proposal
 

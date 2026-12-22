@@ -5,5 +5,4 @@
   4 callbacks, no function-length limit), eslint-plugin-security, no `eval` family, no `any`.
 - Mutation (TS): `pnpm mutate <area>` (Stryker, areas in `scripts/mutate/areas.ts`), 100 % threshold.
 <!-- COMMANDS -->
-TS: `pnpm exec vp check` (format + lint + types), `pnpm exec vp test`, `pnpm leaks`, `pnpm suppressions`,
-`pnpm mutate <area>`, `pnpm exec openspec validate --specs`.
+TS: `pnpm exec vp check` (format + lint + types), `pnpm exec vp test`, `pnpm mutate <area>`, `pnpm exec openspec validate --specs`.

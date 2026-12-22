@@ -22,7 +22,7 @@
 
 > [!IMPORTANT]
 > Versions are 0.x: check ids, profiles and file layout may change in a minor release. Today the agent
-> configuration targets Claude Code and most of the tooling is Node-based. See [Status](#status).
+> configuration targets Claude Code. See [Status](#status).
 
 ## What it solves
 
@@ -43,7 +43,9 @@ enforces. dev-baseline keeps the rules in one place, as files and as determinist
 
 ## Quick start
 
-Requires Node 26 or later: the tools are TypeScript, run natively, with no dependencies to install.
+The tools need Node 26 or later: they are TypeScript, run natively, with no dependencies to install. The
+repositories they create need `git`, `jq` and [gitleaks](https://github.com/gitleaks/gitleaks#installing), plus
+their own toolchain: a Rust repository needs no Node.
 
 ```bash
 git clone https://github.com/nelomr/dev-baseline.git
@@ -69,7 +71,9 @@ node tools/check.ts ../my-app --profiles node-ts,ci
 ```
 
 `init` plans everything first. If any destination already exists it lists the conflicts and writes nothing.
-Afterwards, fill in the `TODO(human)` markers it leaves: they are decisions only the project can make.
+Afterwards it prints the next steps: turn the git hooks on, install the skills, and fill in the `TODO(human)`
+markers, which are decisions only the project can make. A new Node repository has no test yet, so `vp test`
+fails until the first one.
 
 ## Profiles
 
@@ -95,8 +99,8 @@ Afterwards, fill in the `TODO(human)` markers it leaves: they are decisions only
 | `.agents/skills/`                   | OpenSpec skills, once `tools/skills.ts` installs them                      |
 | `openspec/`                         | OpenSpec config, linked to the shared presets, and the main specs folder   |
 | `docs/process/`                     | How work is delegated, and the standing working rules                      |
-| `scripts/`                          | Leak scan and lint-suppression guard                                       |
-| `.vite-hooks/`                      | `pre-commit`, `commit-msg` and `pre-push` hooks                            |
+| `scripts/`                          | Post-edit check, leak scan and lint-suppression guard, in shell            |
+| `.githooks/`                        | `pre-commit`, `commit-msg` and `pre-push` hooks                            |
 | `.baseline.json`                    | The baseline version, the profiles in use and the waivers                  |
 
 </details>
@@ -110,7 +114,7 @@ An excerpt from a repository with a 500-line limit, a loosened parameter limit a
 PASS node-ts.lint-limits.max-lines
 FAIL node-ts.lint-limits.max-params: vite.config.ts has 7, max 5 (why: Size and complexity limits are never weakened.)
 WAIVED ci.knope: releases use changesets
-53 passed, 1 failed, 2 waived, 1 skipped (baseline 0.3.0, target baseline 0.3.0)
+53 passed, 1 failed, 2 waived, 1 skipped (baseline 0.4.0, target baseline 0.4.0)
 ```
 
 | Result   | Meaning                                                              | Exit code |
@@ -137,6 +141,14 @@ pinned version, the same on every machine. The shared policy lives in [`presets/
 A project adds its own `context`, `rules` and `operations` in the same file, never in a `SKILL.md`.
 `openspec preset update` moves the link to the latest policy and shows what changed. OpenSpec downloads the
 presets from GitHub the first time a machine uses each commit, and stops if it cannot.
+
+## Moving a repository to 0.4
+
+There is no upgrade command yet. `check` lists what changed: the git hooks moved from `.vite-hooks/` to
+`.githooks/`, and the guards in `scripts/` went from TypeScript to shell. Copy the new files, update the
+`prepare`, `leaks` and `suppressions` scripts of `package.json` and the CI steps, and remove the old files.
+Renamed checks: `core.commitlint` is `node-ts.commitlint`, `core.gitignore-node` is `node-ts.gitignore`, and
+`core.lint-suppressions-find` is gone. A waiver that names an old id fails.
 
 ## Waivers
 
@@ -229,7 +241,8 @@ once `main` is green, CI tags that commit as `v<version>` and publishes the GitH
 | OpenSpec skills for Claude, Codex and Antigravity | Available |
 | Claude Code configuration                         | Available |
 | Codex and Antigravity, from a single `AGENTS.md`  | Planned   |
-| Core without Node tooling                         | Planned   |
+| Rust repositories without Node                    | Available |
+| CI and releases without the Node profile          | Planned   |
 | Upgrading a repository to a newer baseline        | Planned   |
 
 ## Licence

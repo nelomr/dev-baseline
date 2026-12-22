@@ -71,7 +71,7 @@ Every prompt contains:
 2. The change name, task ids, the files the agent may touch and the spec scenarios that are the contract.
 3. The `docs/architecture/*` files the task needs, by name (never "read all").
 4. The scope rules of CLAUDE.md section 8, quoted, including stop-and-report on any gap.
-5. For writers: run `pnpm leaks` (and the gates the task touches) before reporting; never commit or push.
+5. For writers: run `sh scripts/leaks.sh` (and the gates the task touches) before reporting; never commit or push.
    Never `git stash`. No git that deletes or discards anything (`reset --hard`, `restore`, `checkout --`,
    `clean`, `rm`, deleting branches/tags…) without the human's explicit permission.
 6. The report lists every decision not taken verbatim from the artifacts (expected: none).
@@ -123,12 +123,12 @@ Human decision 2026-12-14.
 - **What**: the areas CLAUDE.md section 6 makes mandatory (calculation and security code); tasks.md
   marks them. Never for UI, thin adapters, table-generated output or tasks without TDD.
 - **When**: once per marked task, after green and refactor, before the task is ticked. Scoped to what
-  the task changed (`pnpm mutate <area>`, `cargo mutants --package <crate> --in-diff`); a full-package
+  the task changed (the per-area or in-diff form of the mutation commands in CLAUDE.md); a full-package
   run only at the group close if several tasks touched the same area.
 - **Who**: the orchestrator runs it (in the background, no other heavy run at the same time).
 - **Meaningful scope**: a mutation run targets logic that decides an outcome (validation, parsing,
-  limits, amounts, signature and permission checks). Area globs (`scripts/mutate/areas.ts`) and
-  `cargo mutants` file filters list those files only, never wiring, type-only files, re-exports or
+  limits, amounts, signature and permission checks). Area globs and file
+  filters list those files only, never wiring, type-only files, re-exports or
   constants tables; that is why assembly and behavior live in separate files. A killing test asserts
   an observable outcome named by a spec scenario, never an internal detail written only to kill a
   mutant.

@@ -35,6 +35,7 @@ conflict, follow this file silently.
      pinned versions or the files that pin them (`.nvmrc`, `rust-toolchain.toml`, `package.json`). -->
 
 Commands: {{COMMANDS}}
+All: `sh scripts/leaks.sh` (leaks in uncommitted work), `sh scripts/lint-suppressions.sh`.
 
 ## 3. Architecture
 
@@ -52,7 +53,8 @@ Commands: {{COMMANDS}}
 {{GATES}}
 - Never add `oxlint-disable`/`eslint-disable`/`#[allow]` to pass, turn a rule off, raise a limit or exempt
   a path. A needed exception is a human decision, recorded with reason and date. Enforced by
-  `node scripts/lint-suppressions.ts` (hook, CI); an approved exception goes in `scripts/lint-suppressions/exceptions.json`.
+  `sh scripts/lint-suppressions.sh` (hook, CI); an approved exception goes in
+  `scripts/lint-suppressions/exceptions.json`.
 - When the post-edit check reports a finding, refactor before marking the task done.
 
 ## 6. TDD and mutation testing
@@ -76,8 +78,9 @@ Commands: {{COMMANDS}}
 - A task is DONE when the check, test and leak commands under Commands pass for what it touches, its
   spec scenarios are covered and its checkbox in `tasks.md` is ticked only at 100%.
 - Behavior or config changes update `openspec/` or `docs/` in the same change.
-- Hooks (`vp hooks`): pre-commit runs gitleaks + `vp staged`; commit-msg runs commitlint; pre-push runs
-  gitleaks on the pushed commits.
+- Git hooks (`.githooks/`, on with `git config core.hooksPath .githooks`): pre-commit runs gitleaks and the
+  format and lint of what is staged; commit-msg checks Conventional Commits; pre-push runs gitleaks on the
+  pushed commits.
 - CI: one workflow `ci.yml` on PRs and pushes to main (a `changes` job picks the heavy jobs by path; stale
   PR runs cancelled; the leaks job never skips). It must fit the CI plan the project pays for.
 - Releases, if any, go only through the version PR opened after main is green (see `knope.toml`).

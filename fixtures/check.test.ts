@@ -8,7 +8,7 @@ const CI = 'node-ts,ci';
 
 for (const [name, profiles, skipped] of [
   ['node-ts-min', NODE, ['core.openspec-drift']],
-  ['rust-min', RUST, ['core.openspec-drift', 'core.gitignore-node']],
+  ['rust-min', RUST, ['core.openspec-drift']],
   ['polyglot', 'node-ts,rust,ci,frontend', ['core.openspec-drift']],
 ] as const) {
   test(`${name}: a repo written by init passes every check`, (t) => {
@@ -45,13 +45,17 @@ const loosened: [id: string, path: string, from: string, to: string][] = [
   ['rust.clippy-limits.cognitive-complexity', 'clippy.toml', 'complexity-threshold = 8', 'complexity-threshold = 9'],
   ['rust.clippy-limits.too-many-lines', 'clippy.toml', 'lines-threshold = 60', 'lines-threshold = 61'],
   ['rust.clippy-limits.too-many-arguments', 'clippy.toml', 'arguments-threshold = 5', 'arguments-threshold = 6'],
-  ['core.gitignore-node', '.gitignore', 'node_modules', 'elsewhere'],
+  ['node-ts.gitignore', '.gitignore', 'node_modules', 'elsewhere'],
+  ['rust.gitignore', '.gitignore', 'target/', 'elsewhere/'],
+  ['node-ts.hooks-path', 'package.json', 'core.hooksPath .githooks', 'core.hooksPath .husky'],
+  ['core.check-file', 'scripts/check-file.sh', 'exit 1', 'exit 0'],
+  ['core.hook-pre-commit-gitleaks', '.githooks/pre-commit', 'gitleaks git --pre-commit --staged', 'true'],
   ['core.settings-deny-edit', '.claude/settings.json', '"Edit(/.baseline.json)"', '"Edit(/other.json)"'],
   ['core.gitleaks-config', '.gitleaks.toml', 'useDefault = true', 'useDefault = false'],
   ['core.openspec-config', 'openspec/config.yaml', 'skillsScope: project', 'skillsScope: global'],
   ['core.openspec-config', 'openspec/config.yaml', '[baseline, baseline-lite]', '[baseline]'],
   ['core.skill-baseline-adopt', '.claude/skills/baseline-adopt/SKILL.md', 'Never weaken a gate', 'Weaken a gate'],
-  ['core.hook-commit-msg', '.vite-hooks/commit-msg', 'commitlint', 'true'],
+  ['core.hook-commit-msg', '.githooks/commit-msg', 'commitlint', 'true'],
 ];
 
 for (const [id, path, from, to] of loosened) {

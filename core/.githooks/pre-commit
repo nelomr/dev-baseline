@@ -1,0 +1,20 @@
+#!/bin/sh
+# Leak scan of the staged changes, then the format and lint of each ecosystem the repo has. A missing tool
+# stops the commit: a check is never skipped in silence.
+set -eu
+need() {
+  command -v "$1" >/dev/null 2>&1 || { echo "pre-commit: ${1##*/} is not installed. $2" >&2; exit 1; }
+}
+
+need gitleaks 'See https://github.com/gitleaks/gitleaks#installing'
+gitleaks git --pre-commit --staged --redact --no-banner --config .gitleaks.toml
+
+if [ -f vite.config.ts ]; then
+  need node_modules/.bin/vp 'Run: pnpm install'
+  node_modules/.bin/vp staged
+fi
+
+if [ -f Cargo.toml ] && ! git diff --cached --quiet --diff-filter=d -- '*.rs'; then
+  need cargo 'See https://rustup.rs'
+  cargo fmt --all --check
+fi

@@ -1,5 +1,5 @@
 {
-  "version": "0.3.0",
+  "version": "0.4.0",
   "openspec": {
     "version": "2.4.2",
     "presets": "https://github.com/nelomr/dev-baseline"
@@ -26,8 +26,28 @@
           "mode": "copy"
         },
         {
+          "src": "core/.claude/skills/baseline-adopt/SKILL.md",
+          "dest": ".claude/skills/baseline-adopt/SKILL.md",
+          "mode": "copy"
+        },
+        {
           "src": "core/.editorconfig",
           "dest": ".editorconfig",
+          "mode": "copy"
+        },
+        {
+          "src": "core/.githooks/commit-msg",
+          "dest": ".githooks/commit-msg",
+          "mode": "copy"
+        },
+        {
+          "src": "core/.githooks/pre-commit",
+          "dest": ".githooks/pre-commit",
+          "mode": "copy"
+        },
+        {
+          "src": "core/.githooks/pre-push",
+          "dest": ".githooks/pre-push",
           "mode": "copy"
         },
         {
@@ -41,29 +61,9 @@
           "mode": "copy"
         },
         {
-          "src": "core/.vite-hooks/commit-msg",
-          "dest": ".vite-hooks/commit-msg",
-          "mode": "copy"
-        },
-        {
-          "src": "core/.vite-hooks/pre-commit",
-          "dest": ".vite-hooks/pre-commit",
-          "mode": "copy"
-        },
-        {
-          "src": "core/.vite-hooks/pre-push",
-          "dest": ".vite-hooks/pre-push",
-          "mode": "copy"
-        },
-        {
           "src": "core/CLAUDE.md.tmpl",
           "dest": "CLAUDE.md",
           "mode": "template"
-        },
-        {
-          "src": "core/commitlint.config.mjs",
-          "dest": "commitlint.config.mjs",
-          "mode": "copy"
         },
         {
           "src": "core/docs/process/orchestration.md",
@@ -86,33 +86,23 @@
           "mode": "copy"
         },
         {
-          "src": "core/scripts/leaks.ts",
-          "dest": "scripts/leaks.ts",
+          "src": "core/scripts/check-file.sh",
+          "dest": "scripts/check-file.sh",
           "mode": "copy"
         },
         {
-          "src": "core/scripts/lint-suppressions.ts",
-          "dest": "scripts/lint-suppressions.ts",
+          "src": "core/scripts/leaks.sh",
+          "dest": "scripts/leaks.sh",
+          "mode": "copy"
+        },
+        {
+          "src": "core/scripts/lint-suppressions.sh",
+          "dest": "scripts/lint-suppressions.sh",
           "mode": "copy"
         },
         {
           "src": "core/scripts/lint-suppressions/exceptions.json",
           "dest": "scripts/lint-suppressions/exceptions.json",
-          "mode": "copy"
-        },
-        {
-          "src": "core/scripts/lint-suppressions/find.ts",
-          "dest": "scripts/lint-suppressions/find.ts",
-          "mode": "copy"
-        },
-        {
-          "src": "core/scripts/tests/lint-suppressions.test.ts",
-          "dest": "scripts/tests/lint-suppressions.test.ts",
-          "mode": "copy"
-        },
-        {
-          "src": "core/.claude/skills/baseline-adopt/SKILL.md",
-          "dest": ".claude/skills/baseline-adopt/SKILL.md",
           "mode": "copy"
         }
       ],
@@ -191,6 +181,13 @@
           "why": "The post-edit hook must not drift or be weakened."
         },
         {
+          "id": "core.check-file",
+          "kind": "file-equals",
+          "path": "scripts/check-file.sh",
+          "src": "core/scripts/check-file.sh",
+          "why": "The post-edit rules must not drift or be weakened, whatever the agent."
+        },
+        {
           "id": "core.settings-hook",
           "kind": "text-includes",
           "path": ".claude/settings.json",
@@ -246,16 +243,9 @@
         {
           "id": "core.lint-suppressions-script",
           "kind": "file-equals",
-          "path": "scripts/lint-suppressions.ts",
-          "src": "core/scripts/lint-suppressions.ts",
+          "path": "scripts/lint-suppressions.sh",
+          "src": "core/scripts/lint-suppressions.sh",
           "why": "The suppression guard must not drift or be weakened."
-        },
-        {
-          "id": "core.lint-suppressions-find",
-          "kind": "file-equals",
-          "path": "scripts/lint-suppressions/find.ts",
-          "src": "core/scripts/lint-suppressions/find.ts",
-          "why": "The suppression finder must not drift or be weakened."
         },
         {
           "id": "core.lint-suppressions-exceptions",
@@ -266,8 +256,8 @@
         {
           "id": "core.leaks-script",
           "kind": "file-equals",
-          "path": "scripts/leaks.ts",
-          "src": "core/scripts/leaks.ts",
+          "path": "scripts/leaks.sh",
+          "src": "core/scripts/leaks.sh",
           "why": "Agents scan uncommitted work for leaks before handing it over."
         },
         {
@@ -338,32 +328,25 @@
         {
           "id": "core.hook-pre-commit-gitleaks",
           "kind": "text-includes",
-          "path": ".vite-hooks/pre-commit",
+          "path": ".githooks/pre-commit",
           "values": [
-            "gitleaks"
+            "gitleaks git --pre-commit --staged"
           ],
           "why": "Staged changes are scanned for secrets before every commit."
         },
         {
           "id": "core.hook-pre-push",
           "kind": "file-equals",
-          "path": ".vite-hooks/pre-push",
-          "src": "core/.vite-hooks/pre-push",
+          "path": ".githooks/pre-push",
+          "src": "core/.githooks/pre-push",
           "why": "Pre-push scans every pushed commit for secrets."
         },
         {
           "id": "core.hook-commit-msg",
           "kind": "file-equals",
-          "path": ".vite-hooks/commit-msg",
-          "src": "core/.vite-hooks/commit-msg",
+          "path": ".githooks/commit-msg",
+          "src": "core/.githooks/commit-msg",
           "why": "Commit messages are linted as Conventional Commits."
-        },
-        {
-          "id": "core.commitlint",
-          "kind": "file-equals",
-          "path": "commitlint.config.mjs",
-          "src": "core/commitlint.config.mjs",
-          "why": "Conventional Commits configuration must not drift."
         },
         {
           "id": "core.gitleaks-config",
@@ -385,18 +368,6 @@
           "why": "Secrets and local agent settings are never committed."
         },
         {
-          "id": "core.gitignore-node",
-          "kind": "text-includes",
-          "path": ".gitignore",
-          "applies": {
-            "exists": "package.json"
-          },
-          "values": [
-            "node_modules"
-          ],
-          "why": "Installed packages are never committed."
-        },
-        {
           "id": "core.skill-baseline-adopt",
           "kind": "file-equals",
           "path": ".claude/skills/baseline-adopt/SKILL.md",
@@ -413,6 +384,11 @@
         {
           "src": "profiles/node-ts/.nvmrc",
           "dest": ".nvmrc",
+          "mode": "copy"
+        },
+        {
+          "src": "profiles/node-ts/commitlint.config.mjs",
+          "dest": "commitlint.config.mjs",
           "mode": "copy"
         },
         {
@@ -458,6 +434,7 @@
       ],
       "settingsFragment": null,
       "gates": "profiles/node-ts/gates.md",
+      "gitignore": "profiles/node-ts/gitignore",
       "checks": [
         {
           "id": "node-ts.nvmrc",
@@ -576,6 +553,31 @@
           "kind": "file-exists",
           "path": "scripts/mutate/areas.ts",
           "why": "Mutation areas are declared in one typed map."
+        },
+        {
+          "id": "node-ts.commitlint",
+          "kind": "file-equals",
+          "path": "commitlint.config.mjs",
+          "src": "profiles/node-ts/commitlint.config.mjs",
+          "why": "Conventional Commits configuration must not drift."
+        },
+        {
+          "id": "node-ts.gitignore",
+          "kind": "text-includes",
+          "path": ".gitignore",
+          "values": [
+            "node_modules"
+          ],
+          "why": "Installed packages are never committed."
+        },
+        {
+          "id": "node-ts.hooks-path",
+          "kind": "text-includes",
+          "path": "package.json",
+          "values": [
+            "core.hooksPath .githooks"
+          ],
+          "why": "Installing the dependencies turns the git hooks on."
         }
       ]
     },
@@ -615,33 +617,24 @@
           "mode": "copy"
         },
         {
-          "src": "profiles/rust/scripts/rs-crate-graph.ts",
-          "dest": "scripts/rs-crate-graph.ts",
+          "src": "profiles/rust/scripts/rs-crate-graph.sh",
+          "dest": "scripts/rs-crate-graph.sh",
           "mode": "copy"
         },
         {
-          "src": "profiles/rust/scripts/rs-domain-purity.ts",
-          "dest": "scripts/rs-domain-purity.ts",
+          "src": "profiles/rust/scripts/rs-domain-purity.sh",
+          "dest": "scripts/rs-domain-purity.sh",
           "mode": "copy"
         },
         {
-          "src": "profiles/rust/scripts/rs-file-lines.ts",
-          "dest": "scripts/rs-file-lines.ts",
-          "mode": "copy"
-        },
-        {
-          "src": "profiles/rust/scripts/tests/rs-crate-graph.test.ts",
-          "dest": "scripts/tests/rs-crate-graph.test.ts",
-          "mode": "copy"
-        },
-        {
-          "src": "profiles/rust/scripts/tests/rs-domain-purity.test.ts",
-          "dest": "scripts/tests/rs-domain-purity.test.ts",
+          "src": "profiles/rust/scripts/rs-file-lines.sh",
+          "dest": "scripts/rs-file-lines.sh",
           "mode": "copy"
         }
       ],
       "settingsFragment": "profiles/rust/.claude/settings.rust.json",
       "gates": "profiles/rust/gates.md",
+      "gitignore": "profiles/rust/gitignore",
       "checks": [
         {
           "id": "rust.clippy-limits.cognitive-complexity",
@@ -702,15 +695,15 @@
         {
           "id": "rust.file-lines",
           "kind": "file-equals",
-          "path": "scripts/rs-file-lines.ts",
-          "src": "profiles/rust/scripts/rs-file-lines.ts",
+          "path": "scripts/rs-file-lines.sh",
+          "src": "profiles/rust/scripts/rs-file-lines.sh",
           "why": "The 600-line file guard must not drift."
         },
         {
           "id": "rust.domain-purity",
           "kind": "file-equals",
-          "path": "scripts/rs-domain-purity.ts",
-          "src": "profiles/rust/scripts/rs-domain-purity.ts",
+          "path": "scripts/rs-domain-purity.sh",
+          "src": "profiles/rust/scripts/rs-domain-purity.sh",
           "why": "The domain purity scan must not drift."
         },
         {
@@ -728,6 +721,15 @@
           "kind": "file-exists",
           "path": ".claude/skills/rust-conventions/SKILL.md",
           "why": "Rust work loads one conventions skill."
+        },
+        {
+          "id": "rust.gitignore",
+          "kind": "text-includes",
+          "path": ".gitignore",
+          "values": [
+            "target/"
+          ],
+          "why": "Build output is never committed."
         }
       ]
     },
@@ -761,7 +763,7 @@
           "kind": "text-includes",
           "path": ".github/workflows/ci.yml",
           "values": [
-            "node scripts/lint-suppressions.ts"
+            "scripts/lint-suppressions.sh"
           ],
           "why": "CI runs the suppression guard."
         },

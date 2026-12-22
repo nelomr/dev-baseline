@@ -29,7 +29,7 @@ conflict, follow this file silently.
 - `presets/`, `schemas/`: the shared OpenSpec policy. OpenSpec only finds them at the root. `baseline.yaml`
   and `baseline-lite.yaml` differ only in `schema`.
 - `baseline.json`: the manifest. Every file under `core/` and `profiles/` is listed in `files` (except
-  `gates.md` and the `.claude/settings.<profile>.json` fragments, which have their own keys), with its
+  `gates.md`, `gitignore` and the `.claude/settings.<profile>.json` fragments, which have their own keys), with its
   `dest` and `mode` (`copy` or `template`; `.tmpl` sources are templates and the dest drops `.tmpl`).
 - Placeholders: `{{PROJECT_NAME}}`, `{{PROJECT_CONTEXT}}`, `{{GATES}}`, `{{COMMANDS}}`,
   `{{PRESETS_SOURCE}}`. Nothing else is substituted (GitHub `${{ }}` expressions in `ci.yml.tmpl` stay untouched).
@@ -40,7 +40,10 @@ conflict, follow this file silently.
   the same change, then validating: `jq . baseline.json`, and every `src` in it exists.
 - A `file-equals` check names a file that must stay byte-equal to its baseline copy; changing such a
   file changes the baseline for every repo, so it is a human decision.
+- What `core/` ships runs with `sh`, `awk`, `git` and `jq`, never Node; Node pieces go in `node-ts`. The guards are
+  tested in `fixtures/` with a PATH that has no Node.
 - Copy unchanged files with `cp`; do not retype them. Generalise only what is project-specific.
 - Tools: pure logic in `tools/lib/*.ts` (no `node:` imports, erasable TS), tests in `tools/tests/`
-  and end-to-end cases in `fixtures/` (`node --test tools/tests/ fixtures/`); `tools/*.ts` only parse args, do I/O and print.
+  and end-to-end cases in `fixtures/` (`node --test tools/tests/ fixtures/`); `tools/*.ts` only parse args,
+  do I/O and print.
 - Do not add dependencies or tooling for this repository itself until the human asks for them.

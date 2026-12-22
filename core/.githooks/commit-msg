@@ -1,0 +1,19 @@
+#!/bin/sh
+# Conventional Commits header. A repo with a commitlint config runs commitlint too.
+set -eu
+header=$(sed -n '/^#/d; /[^[:space:]]/{p;q;}' "$1")
+types='build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test'
+
+case "$header" in
+  'Merge '* | 'Revert "'* | 'Reapply "'* | 'fixup! '* | 'squash! '* | 'amend! '*) exit 0 ;;
+esac
+if ! printf '%s\n' "$header" | grep -Eq "^($types)(\([^()]+\))?!?: [^ ]" || [ "${#header}" -gt 100 ]; then
+  echo "commit-msg: not a Conventional Commits header of at most 100 characters: $header" >&2
+  echo "Expected: <type>[(scope)][!]: <description>, with a type of ${types}" >&2
+  exit 1
+fi
+
+if [ -f commitlint.config.mjs ]; then
+  [ -x node_modules/.bin/commitlint ] || { echo 'commit-msg: commitlint is not installed. Run: pnpm install' >&2; exit 1; }
+  node_modules/.bin/commitlint --edit "$1"
+fi

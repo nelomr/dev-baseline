@@ -115,8 +115,9 @@ function report(done: InitPlan): void {
   console.log(`  files written: ${done.writes.length}`);
   console.log(`  links created: ${done.links.length}`);
   console.log('Next steps:');
+  const node = done.writes.some((w) => w.dest === 'package.json');
   console.log('  1. git init (in the target)');
-  console.log('  2. pnpm install');
+  console.log(`  2. ${node ? 'pnpm install (also turns the git hooks on)' : 'git config core.hooksPath .githooks (turns the git hooks on)'}`);
   console.log(`  3. node tools/skills.ts ${target} --agents claude (installs the OpenSpec skills)`);
   console.log('  4. fill the TODO(human) markers: grep -rn "TODO(human)" .');
 }

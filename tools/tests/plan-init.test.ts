@@ -18,6 +18,7 @@ const manifest: Manifest = {
       files: [
         copy('core/notes.txt', 'notes.txt'),
         copy('core/.claude/settings.json', '.claude/settings.json'),
+        copy('core/.gitignore', '.gitignore'),
         template('core/CLAUDE.md.tmpl', 'CLAUDE.md'),
         copy('core/.agents/skills/.openspec-target', '.agents/skills/.openspec-target'),
         copy('core/.agents/skills/alpha/SKILL.md', '.agents/skills/alpha/SKILL.md'),
@@ -29,6 +30,7 @@ const manifest: Manifest = {
       requires: ['core'],
       settingsFragment: 'profiles/node-ts/.claude/settings.node-ts.json',
       gates: 'profiles/node-ts/gates.md',
+      gitignore: 'profiles/node-ts/gitignore',
       checks: [],
       files: [template('profiles/node-ts/package.json.tmpl', 'package.json')],
     },
@@ -36,6 +38,7 @@ const manifest: Manifest = {
       requires: ['core'],
       settingsFragment: 'profiles/rust/.claude/settings.rust.json',
       gates: 'profiles/rust/gates.md',
+      gitignore: 'profiles/rust/gitignore',
       checks: [],
       files: [copy('profiles/rust/clippy.toml', 'clippy.toml')],
     },
@@ -56,6 +59,9 @@ const coreSettings = {
 
 const sources: Record<string, string> = {
   'core/notes.txt': 'plain notes\n',
+  'core/.gitignore': '.env\n',
+  'profiles/node-ts/gitignore': 'node_modules\n',
+  'profiles/rust/gitignore': 'target/\n',
   'core/.claude/settings.json': JSON.stringify(coreSettings, null, 2) + '\n',
   'core/CLAUDE.md.tmpl':
     '# {{PROJECT_NAME}}\n{{PROJECT_CONTEXT}}\nCommands: {{COMMANDS}}\n## Gates\n{{GATES}}\nci: ${{ github.ref }}\n',
@@ -185,4 +191,9 @@ test('plans only the files of the selected profiles', () => {
 
   const withFrontend = planInit(inputOf(['core', 'node-ts', 'frontend']));
   assert.equal(contentOf(withFrontend, 'src/App.vue'), '<template />\n');
+});
+
+test('.gitignore is the core one followed by the part of each selected profile', () => {
+  assert.equal(contentOf(planInit(inputOf(['core'])), '.gitignore'), '.env\n');
+  assert.equal(contentOf(planInit(inputOf(['core', 'rust', 'node-ts'])), '.gitignore'), '.env\n\ntarget/\n\nnode_modules\n');
 });

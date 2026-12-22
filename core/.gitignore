@@ -1,10 +1,6 @@
 # Logs
 logs
 *.log
-pnpm-debug.log*
-
-node_modules
-dist
 *.local
 
 # dotenv environment variable files
@@ -23,13 +19,8 @@ dist
 .claude/worktrees/
 .claude/settings.local.json
 
-# Rust build output
-target/
-
-# Mutation testing sandbox and reports
-.stryker-tmp/
+# Reports of the gates
 reports/
-mutants.out*/
 
 # Coverage
 coverage/

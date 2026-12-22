@@ -21,6 +21,7 @@ export interface InitPlan {
 }
 
 const SETTINGS_DEST = '.claude/settings.json';
+const GITIGNORE_DEST = '.gitignore';
 const BASELINE_DEST = '.baseline.json';
 const SKILLS_PREFIX = '.agents/skills/';
 
@@ -29,11 +30,12 @@ export function planInit(input: InitInput): InitPlan {
   const selected = profiles.map((name) => profileOf(manifest, name));
   const values = { ...input.values, ...gateValues(selected, input.readSource) };
   const settings = mergedSettings(selected, input.readSource);
+  const ignored = selected.flatMap((p) => (p.gitignore === undefined ? [] : [input.readSource(p.gitignore)]));
   const writes = selected.flatMap((profile) =>
-    profile.files.map((file) => ({
-      dest: file.dest,
-      content: contentOf(file, values, manifest.placeholders, settings, input.readSource),
-    })),
+    profile.files.map((file) => {
+      const content = contentOf(file, values, manifest.placeholders, settings, input.readSource);
+      return { dest: file.dest, content: file.dest === GITIGNORE_DEST ? [content, ...ignored].join('\n') : content };
+    }),
   );
   writes.push({ dest: BASELINE_DEST, content: baselineContent(manifest.version, profiles) });
   const conflicts = writes.filter((w) => targetHas(w.dest)).map((w) => w.dest);

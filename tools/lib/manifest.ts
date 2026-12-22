@@ -71,6 +71,8 @@ export interface Profile {
   files: FileEntry[];
   settingsFragment: string | null;
   gates?: string;
+  // Lines this profile adds to the core .gitignore.
+  gitignore?: string;
   checks: Check[];
 }
 
