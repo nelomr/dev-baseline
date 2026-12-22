@@ -10,7 +10,7 @@ Commands:
 
 ```bash
 cargo fmt --check
-cargo clippy --all-targets -- -D warnings
+cargo clippy --workspace --all-targets -- -D warnings
 cargo nextest run
 cargo deny check
 sh scripts/rs-file-lines.sh

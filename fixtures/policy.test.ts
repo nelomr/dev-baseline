@@ -29,6 +29,11 @@ test('commands: denied and asked for, also in chains, wrappers and nested shells
     ['deny', 'echo "$(git stash)"'],
     ['deny', 'cd a\ngit stash'],
     ['deny', 'echo "`git stash`"'],
+    ['deny', 'x=`ls` git stash'],
+    ['deny', 'cat <<-EOF\n\tx\n\tEOF\ngit stash'],
+    ['deny', 'echo a#b; git stash'],
+    ['', 'echo "`ls`; git stash"'],
+    ['', 'echo "`ls` git stash"'],
     ['deny', '(cd a; git stash)'],
     ['deny', 'bash -c "echo $(echo "a"); git stash"'],
     ['', 'echo "$(ls) git stash"'],
@@ -45,12 +50,77 @@ test('commands: denied and asked for, also in chains, wrappers and nested shells
     ['', 'git commit -m "never git stash; git clean -fd"'],
     ['', "grep -rn 'git stash' docs"],
     ['', 'git push origin main'],
+    ['ask', 'git push -f'],
+    ['ask', 'git push -uf origin main'],
+    ['ask', 'git push origin :feature'],
+    ['ask', 'git push -d origin x'],
+    ['ask', 'git push origin -d x'],
+    ['ask', 'git push +main'],
+    ['ask', 'git push --mirror'],
+    ['ask', 'git push --prune origin'],
+    ['ask', 'git reset HEAD~1 --hard'],
+    ['ask', 'git reset -q --hard'],
+    ['ask', 'git checkout HEAD .'],
+    ['ask', 'git checkout HEAD src/a.rs'],
+    ['ask', 'git checkout -q HEAD a'],
+    ['ask', 'git checkout ./'],
+    ['ask', 'git checkout -f'],
+    ['ask', 'git checkout --force main'],
+    ['ask', 'git switch --force main'],
+    ['ask', 'git switch main --discard-changes'],
+    ['ask', 'git branch -Df x'],
+    ['ask', 'git branch -rd origin/x'],
+    ['ask', 'git branch -q -D x'],
+    ['ask', 'git gc'],
+    ['ask', 'git prune'],
+    ['ask', 'git worktree prune'],
+    ['ask', 'git config --global --unset a.b'],
+    ['ask', 'nice -n 5 git gc'],
+    ['ask', 'git branch --merged | xargs -n 1 git branch -d'],
+    ['ask', 'ls | xargs -I{} git rm {}'],
+    ['ask', 'find . -name x -exec git rm {} \\;'],
+    ['ask', 'git -c user.name="A B" clean -fd'],
+    ['ask', '2>/dev/null git clean -fd'],
+    ['ask', 'git submodule foreach \'git clean -fd\''],
+    ['ask', 'git submodule foreach --recursive git clean -fd'],
+    ['ask', 'ls # don\'t\ngit clean -fd'],
+    ['deny', 'timeout 60 git stash'],
+    ['deny', 'timeout -k 5 1m git stash'],
+    ['deny', 'sudo -u me git stash'],
+    ['deny', 'env -i A=1 git stash'],
+    ['deny', 'time -p git stash'],
+    ['deny', 'git -C "my dir" stash'],
+    ['deny', 'git -C my\\ dir stash'],
+    ['deny', 'FOO="a b" git stash'],
+    ['deny', 'git stash>/dev/null'],
+    ['deny', 'git stash 2>&1 | cat'],
+    ['deny', 'foo() { git stash; }'],
+    ['deny', '# it\'s fine\ngit stash'],
+    ['deny', 'bash <<EOF\ngit stash\nEOF'],
+    ['deny', 'cat <<EOF | sh -s\ngit stash\nEOF'],
+    ['deny', 'cat <<A\nx\nA\ngit stash'],
+    ['', 'git commit -F - <<\'EOF\'\nfeat: x\n\ngit stash is denied\nEOF'],
+    ['', 'cat > notes.md <<\'EOF\'\ngit stash\nEOF\nls'],
+    ['', 'gh pr create --body "$(cat <<\'EOF\'\nUse `git stash` never\ngit clean -fd\nEOF\n)"'],
+    ['', 'cat <<-EOF\n\tgit stash\n\tEOF\nls'],
+    ['', 'git checkout -b x HEAD'],
+    ['', 'git checkout main'],
+    ['', 'git branch -a'],
+    ['', 'git push -u origin main'],
+    ['', 'git push origin HEAD:main'],
+    ['', 'git reset HEAD a'],
+    ['', 'git switch -c x'],
+    ['', 'git tag v1'],
+    ['', 'echo a#b'],
+    ['', 'git log --format=%H > out.txt'],
+    ['', 'find . -name \'*.rs\' -exec grep x {} +'],
+    ['', 'cat <<<\'git stash\''],
   ];
-  for (const [expected, command] of cases) {
+  const wrong = cases.flatMap(([expected, command]) => {
     const run = policy(box, ['command'], command);
-    assert.equal(run.status, 0, run.stderr);
-    assert.equal(decision(run.stdout), expected, command);
-  }
+    return run.status === 0 && decision(run.stdout) === expected ? [] : [`${command} => ${run.stdout}${run.stderr}`];
+  });
+  assert.deepEqual(wrong, []);
 });
 
 test('paths: a protected file is found however it is written; the rest of the repo is free', (t) => {
@@ -101,9 +171,9 @@ const patch = (...lines: string[]): string => ['*** Begin Patch', ...lines, '***
 
 test('codex: forbidden is blocked; what a prefix rule prompts for is left to it, the rest is blocked', (t) => {
   const box = repo(t);
-  const status = (command: string): number | null => codex(box, 'PreToolUse', 'Bash', command).status;
-  for (const command of ['git stash', 'git push origin main --force', 'git -C a clean -fd', 'git clean -fd > log', 'git clean -fd & ls', 'git clean -fd\nls']) {
-    assert.equal(status(command), 2, command);
+  const status = (command: string | string[]): number | null => codex(box, 'PreToolUse', 'Bash', command).status;
+  for (const command of [['bash', '-lc', 'git stash'], 'git push origin :x', 'git stash', 'git push origin main --force', 'git -C a clean -fd', 'git clean -fd > log', 'git clean -fd & ls', 'git clean -fd\nls']) {
+    assert.equal(status(command), 2, String(command));
   }
   for (const command of ['ls', 'git clean -fd', 'ls && git reset --hard HEAD', 'git push origin main']) assert.equal(status(command), 0, command);
   assert.match(codex(box, 'PreToolUse', 'Bash', 'git push o m --force').stderr, /Ask them to run it/);

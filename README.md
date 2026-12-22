@@ -93,7 +93,7 @@ fails until the first one.
 | `owner`      | Owner     | The author's personal rules (replies in Spanish, delegation, who commits); fork it for yours        |
 
 Pick any ecosystems and at most one release module. With two ecosystems the workflow also decides which jobs the
-changed paths need; with one, everything always runs.
+changed paths need, and runs them all when a file belongs to none; with one, everything always runs.
 
 <details>
 <summary><b>What the generated repository contains</b></summary>
@@ -144,7 +144,7 @@ An excerpt from a repository with a 500-line limit, a loosened parameter limit a
 PASS node-ts.lint-limits.max-lines
 FAIL node-ts.lint-limits.max-params: vite.config.ts has 7, max 5 (why: Size and complexity limits are never weakened.)
 WAIVED node-ts.stryker: no mutation testing until the first release
-53 passed, 1 failed, 1 waived, 1 skipped (baseline 0.8.0, target baseline 0.8.0)
+53 passed, 1 failed, 1 waived, 1 skipped (baseline 0.8.1, target baseline 0.8.1)
 ```
 
 | Result   | Meaning                                                              | Exit code |
@@ -215,6 +215,8 @@ breaks below 100. With no critical area those checks report `SKIP`. Mutation run
 node tools/upgrade.ts ../my-app
 ```
 
+Run it on the root of the git repository.
+
 `.baseline.lock.json` holds the hash of what the baseline wrote, so it can tell whose change is whose:
 
 | The file                                   | What happens                                                              |
@@ -224,7 +226,7 @@ node tools/upgrade.ts ../my-app
 | Has baseline blocks (`AGENTS.md`)          | The same, block by block; the text outside them is kept                   |
 | Is a list both extend (`.gitignore`, agent policy, Claude settings) | What is missing is added                         |
 | Is the project's from the start (`package.json`, `openspec/config.yaml`) | Left alone                                  |
-| Was deleted, is a symbolic link or left the baseline | Listed only                                                     |
+| Was deleted, left the baseline, is a symbolic link or is not UTF-8 text | Listed only                                                     |
 
 The patch is `.baseline-upgrade.patch`: review it, take it whole with `git apply` or by parts, and delete it.
 
@@ -237,6 +239,8 @@ before 0.8 has no lock and is treated the same way, so its outdated files are in
 
 A waiver that names a removed or renamed check fails.
 
+- **0.8.1**: more destructive git spellings ask first, and with two ecosystems a changed file that no CI job claims runs
+  them all. Run `upgrade`.
 - **0.8**: run `upgrade`; it writes the lock.
 - **0.7**: take the new `stryker.config.mjs` and `scripts/mutate.ts`, add `risk` to `.baseline.json` and move the
   areas of `scripts/mutate/areas.ts` into it; that file is gone, and with it `node-ts.mutate-areas`. Rust's `mutate` task is now `sh scripts/rs-mutate.sh {area}`.

@@ -55,6 +55,10 @@ ${each((e) => `          ${e.name}=true`)}
           if git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null; then
             files=$(git diff --name-only --no-renames "$BASE_SHA" "$GITHUB_SHA")
 ${each((e) => `            ${filterOf(e)} || ${e.name}=false`)}
+            # A file that no job claims could affect any of them.
+            if printf '%s\\n' "$files" | grep -Evq '${ecosystems.map((e) => e.match).join('|')}'; then
+${each((e) => `              ${e.name}=true`)}
+            fi
           fi
 ${each((e) => `          echo "${e.name}=$${e.name}" >> "$GITHUB_OUTPUT"`)}
 `;

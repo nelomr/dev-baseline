@@ -12,7 +12,7 @@ const block = (id: string, text: string): string => `<!-- baseline:begin ${id} -
 // What happens to one file: `before` is what the baseline wrote last time, if it did.
 function step(own: Ownership, before: string | undefined, current: string | undefined, next: string, link = false): [string, string] {
   const lock = before === undefined ? {} : lockOf({ writes: [{ dest: 'f', content: before, own }], hash });
-  const plan = planUpgrade({ writes: [{ dest: 'f', content: next, own }], lock, read: () => current, isLink: () => link, hash });
+  const plan = planUpgrade({ writes: [{ dest: 'f', content: next, own }], lock, read: () => current, isManual: () => link, hash });
   assert.deepEqual(plan.lock, lockOf({ writes: [{ dest: 'f', content: next, own }], hash }));
   return [plan.actions[0]?.kind ?? '', plan.actions[0]?.content ?? ''];
 }
@@ -31,8 +31,8 @@ test('without a lock what exists is proposed and what is missing is created', ()
 
 test('a file the project deleted stays deleted, and a link is never written through', () => {
   for (const own of ['managed', 'seed', 'blocks', 'union'] as const) assert.equal(step(own, 'v1', undefined, 'v2')[0], 'deleted');
-  assert.equal(step('managed', 'v1', 'v1', 'v2', true)[0], 'link');
-  assert.equal(step('managed', undefined, undefined, 'v2', true)[0], 'link');
+  assert.equal(step('managed', 'v1', 'v1', 'v2', true)[0], 'manual');
+  assert.equal(step('managed', undefined, undefined, 'v2', true)[0], 'manual');
   assert.equal(step('managed', 'v1', 'v2', 'v2', true)[0], 'same');
 });
 
@@ -63,13 +63,13 @@ test('union: untouched is replaced; changed gets what it lacks; unreadable is pr
   assert.equal(step('union', undefined, '{ // comment\n}', '{"a":["x"]}')[0], 'propose');
 });
 
-test('union of lines: only missing lines, without the comments of the baseline', () => {
-  assert.equal(unionOf('mine\n.env', '# secrets\n.env\n\ntarget/\n'), 'mine\n.env\ntarget/\n');
+test('union of lines: only missing lines, before the ones of the project, which win', () => {
+  assert.equal(unionOf('!.env.example\n.env', '# secrets\n.env\n\n.env.*\n!.env.example\n'), '.env.*\n!.env.example\n.env');
   assert.equal(unionOf('mine\n.env\n', '# secrets\n.env\n'), 'mine\n.env\n');
 });
 
 test('orphans: files that left the baseline and are still there', () => {
-  const plan = planUpgrade({ writes: [], lock: { old: '1', gone: '2', 'old#a': '3' }, read: (p) => (p === 'gone' ? undefined : 'x'), isLink: () => false, hash });
+  const plan = planUpgrade({ writes: [], lock: { old: '1', gone: '2', 'old#a': '3' }, read: (p) => (p === 'gone' ? undefined : 'x'), isManual: () => false, hash });
   assert.deepEqual(plan.orphans, ['old']);
 });
 

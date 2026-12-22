@@ -14,7 +14,7 @@ export type Kind =
   // Left as it is: changed by the project, but not by the baseline since.
   | 'keep'
   | 'deleted'
-  | 'link'
+  | 'manual'
   | 'same';
 
 export interface Action {
@@ -28,7 +28,8 @@ export interface UpgradeInput {
   // `path`, or `path#block`, to the hash of what the baseline wrote.
   lock: Readonly<Record<string, string>>;
   read: (path: string) => string | undefined;
-  isLink: (path: string) => boolean;
+  // It cannot be read or written safely: a symbolic link, a folder in its place, not text.
+  isManual: (path: string) => boolean;
   hash: (content: string) => string;
 }
 
@@ -42,10 +43,10 @@ export interface UpgradePlan {
 type Step = { kind: Kind; content: string };
 
 export function planUpgrade(input: UpgradeInput): UpgradePlan {
-  const { writes, lock, read, isLink } = input;
+  const { writes, lock, read, isManual } = input;
   const actions = writes.map(({ dest, content, own }): Action => {
     const current = read(dest);
-    if (isLink(dest)) return { path: dest, kind: current === content ? 'same' : 'link', content };
+    if (isManual(dest)) return { path: dest, kind: current === content ? 'same' : 'manual', content };
     if (current === undefined) return { path: dest, kind: Object.hasOwn(lock, dest) ? 'deleted' : 'create', content };
     return { path: dest, ...stepFor(own, dest, current, content, input) };
   });

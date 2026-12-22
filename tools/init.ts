@@ -11,7 +11,7 @@ import { planInit } from './lib/plan-init.ts';
 import type { InitPlan } from './lib/plan-init.ts';
 import { lockOf } from './lib/plan-upgrade.ts';
 import { orExit } from './or-exit.ts';
-import { hash, linkIn, LOCK, pathExists, presetsSource, readManifest, readSource, writeTo } from './target.ts';
+import { hash, isBlocked, linkIn, LOCK, pathExists, presetsSource, readManifest, readSource, writeTo } from './target.ts';
 
 const defaultContext = 'TODO(human): describe the project in a few lines.';
 const usage =
@@ -50,9 +50,9 @@ const plan = planInit({
     PRESETS_SOURCE: presetsSource(manifest, flags.presets),
   },
   readSource,
-  targetHas: (path) => existsSync(join(target, path)),
+  targetHas: (path) => existsSync(join(target, path)) || isBlocked(target, path),
 });
-const linkConflicts = plan.links.map((l) => l.path).filter((p) => pathExists(join(target, p)));
+const linkConflicts = plan.links.map((l) => l.path).filter((p) => pathExists(join(target, p)) || isBlocked(target, p));
 const conflicts = [...plan.conflicts, ...linkConflicts, ...(pathExists(join(target, LOCK)) ? [LOCK] : [])];
 
 if (conflicts.length > 0) {

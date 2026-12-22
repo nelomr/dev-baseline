@@ -30,12 +30,12 @@ function unionOfArrays(ours: readonly unknown[], theirs: readonly unknown[]): un
   return [...ours, ...theirs.filter((v) => !known.has(JSON.stringify(v)))];
 }
 
-// Comments of the baseline are left out: only the lines that do something are added.
+// Comments of the baseline are left out: only the lines that do something are added. They go first, because the last
+// match wins in a `.gitignore` and the project's lines must keep the last word.
 function unionOfLines(current: string, next: string): string {
   const known = new Set(current.split('\n').map((line) => line.trim()));
   const missing = next.split('\n').filter((line) => line.trim() !== '' && !line.startsWith('#') && !known.has(line.trim()));
-  if (missing.length === 0) return current;
-  return `${current}${current === '' || current.endsWith('\n') ? '' : '\n'}${missing.join('\n')}\n`;
+  return missing.length === 0 ? current : `${missing.join('\n')}\n${current}`;
 }
 
 function parse(text: string): Json | undefined {

@@ -11,7 +11,7 @@ command -v jq >/dev/null 2>&1 || block 'jq is not installed, so calls cannot be 
 input=$(cat)
 field() { printf '%s' "$input" | jq -er "$1" 2>/dev/null; }
 tool=$(field .tool_name) || block 'unreadable hook input.'
-text=$(field '.tool_input.command | if type == "array" then join(" ") else . end') || block 'unreadable hook input.'
+text=$(field '.tool_input.command | if type == "array" then map(@sh) | join(" ") else . end') || block 'unreadable hook input.'
 dir=$(field .cwd) || dir=$root
 
 case "$text" in *'*** Begin Patch'*) patch=1 ;; *) patch=0 ;; esac

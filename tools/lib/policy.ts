@@ -31,7 +31,7 @@ export function codexRules({ commands }: Policy): string {
 }
 
 function prefixesOf(globs: readonly string[]): string[] {
-  const prefixes = globs.map((glob) => glob.replace(/ ?\*$/, '')).filter((prefix) => prefix !== '' && !prefix.includes('*'));
+  const prefixes = globs.map((glob) => glob.replace(/ ?\*$/, '')).filter((prefix) => prefix !== '' && !prefix.includes('*') && !/[:+/]$/.test(prefix));
   return [...new Set(prefixes)];
 }
 

@@ -2,6 +2,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { TestContext } from 'node:test';
@@ -90,4 +91,15 @@ test('own commands and hook folder: the project replaces the scripts and moves i
   const run = repo.check();
   assert.equal(run.code, 0, run.output);
   assert.match(run.output, /SKIP core\.leaks-script: the project runs its own leaks: pnpm leaks/);
+});
+
+test('two ecosystems: each path runs its jobs, and one that no job claims runs them all', (t) => {
+  const workflow = read(new Repo(t, 'node-ts,rust,github'), '.github/workflows/ci.yml');
+  const step = workflow.slice(workflow.indexOf('files=$(git diff'), workflow.indexOf('echo "node=')).split('\n').slice(1, -2).join('\n');
+  const jobsFor = (files: string): string =>
+    spawnSync('sh', ['-c', `node=true; rust=true; files='${files}'\n${step}\necho "$node $rust"`], { encoding: 'utf8' }).stdout.trim();
+  assert.equal(jobsFor('src/a.ts'), 'true false');
+  assert.equal(jobsFor('crates/a/src/lib.rs'), 'false true');
+  assert.equal(jobsFor('src/a.ts\ncrates/a/src/lib.rs'), 'true true');
+  for (const path of ['web/src/App.tsx', 'crates/a/migrations/1.sql', '.npmrc', 'README.md\nindex.html']) assert.equal(jobsFor(path), 'true true', path);
 });

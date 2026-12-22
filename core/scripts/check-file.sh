@@ -52,7 +52,7 @@ case "$file" in
     done
     if command -v cargo >/dev/null 2>&1; then
       members=$(cargo metadata --no-deps --format-version 1 2>/dev/null | jq -r '.workspace_members | length' 2>/dev/null)
-      [ "$members" = 0 ] || gate cargo clippy --all-targets --quiet -- -D warnings
+      [ "$members" = 0 ] || gate cargo clippy --workspace --all-targets --quiet -- -D warnings
     else
       echo 'check-file: cargo is not installed, clippy skipped.' >&2
     fi ;;

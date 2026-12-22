@@ -36,6 +36,18 @@ function git(args: string[]): string {
   process.exit(1);
 }
 
+// Whether writing there could change a file elsewhere (a symbolic link on the way) or cannot be done (a folder in its
+// place, or a file in the place of one of its folders).
+export function isBlocked(target: string, path: string): boolean {
+  const parts = path.split('/');
+  for (let i = 1; i <= parts.length; i++) {
+    const stat = lstatSync(join(target, ...parts.slice(0, i)), { throwIfNoEntry: false });
+    if (stat === undefined) return false;
+    if (i < parts.length ? !stat.isDirectory() : !stat.isFile()) return true;
+  }
+  return false;
+}
+
 export function pathExists(path: string): boolean {
   return lstatSync(path, { throwIfNoEntry: false }) !== undefined;
 }

@@ -3,7 +3,7 @@
 // prints what it would do. Assembly only: logic lives in tools/lib.
 
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, lstatSync, mkdtempSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdtempSync, mkdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -17,7 +17,7 @@ import type { Tasks } from './lib/tasks.ts';
 import { upgradeBaseline } from './lib/upgrade-baseline.ts';
 import { isOlder } from './lib/version.ts';
 import { orExit } from './or-exit.ts';
-import { hash, linkIn, LOCK, pathExists, presetsSource, readManifest, readSource, writeTo } from './target.ts';
+import { hash, isBlocked, linkIn, LOCK, pathExists, presetsSource, readManifest, readSource, writeTo } from './target.ts';
 
 const PATCH = '.baseline-upgrade.patch';
 const BASELINE = '.baseline.json';
@@ -26,11 +26,15 @@ const { values: flags, positionals } = parseArgs({
   allowPositionals: true,
   options: { write: { type: 'boolean' }, modules: { type: 'string' }, name: { type: 'string' }, presets: { type: 'string' } },
 });
-if (positionals[0] === undefined || !existsSync(positionals[0])) {
+if (positionals[0] === undefined || statSync(positionals[0], { throwIfNoEntry: false })?.isDirectory() !== true) {
   console.error('usage: node tools/upgrade.ts <existing-dir> [--write] [--modules <m1,m2,...>] [--name <project-name>]');
   process.exit(2);
 }
 const target = realpathSync(resolve(positionals[0]));
+const inside = spawnSync('git', ['-C', target, 'rev-parse', '--show-prefix'], { encoding: 'utf8' });
+if (inside.status === 0 && inside.stdout.trim() !== '') {
+  stop(`${target} is a folder of a git repository: run this on its root, where the git hooks and the agents look.`);
+}
 const manifest = readManifest();
 const own = readJson(BASELINE) as { version?: string; modules?: string[]; profiles?: string[]; tasks?: Tasks } | undefined;
 const lock = readJson(LOCK) as { version: string; name?: string; files: Record<string, string> } | undefined;
@@ -41,6 +45,10 @@ if (from !== undefined && isOlder(manifest.version, from)) {
 }
 if (flags.write && pathExists(join(target, PATCH))) {
   stop(`${PATCH} is still there from the last upgrade: apply what you want from it and delete it first.`);
+}
+
+for (const path of [BASELINE, LOCK, PATCH]) {
+  if (isManual(path)) stop(`${path} must be a plain text file, not a link or a folder.`);
 }
 
 const detected = detectModules(manifest, (path) => existsSync(join(target, path)));
@@ -65,10 +73,10 @@ const plan = planUpgrade({
   writes: next.writes.filter((w) => w.dest !== BASELINE),
   lock: lock?.files ?? {},
   read: readText,
-  isLink: (path) => throughLink(path),
+  isManual,
   hash,
 });
-const links = next.links.filter((link) => !pathExists(join(target, link.path)) && !throughLink(dirname(link.path)));
+const links = next.links.filter((link) => !pathExists(join(target, link.path)) && !isBlocked(target, link.path));
 const patch = patchOf(plan.actions.filter((a) => a.kind === 'propose'));
 
 report();
@@ -82,7 +90,7 @@ function report(): void {
     ['create', 'Create'],
     ['update', 'Update (as the baseline left it, or only adding what is missing)'],
     ['propose', `Changed by the project: the baseline's version goes to ${PATCH}`],
-    ['link', 'A symbolic link: compare it by hand'],
+    ['manual', 'Compare by hand: a symbolic link, a folder in its place, a file in the place of its folder, or not UTF-8 text'],
     ['deleted', 'Deleted by the project: left out'],
   ];
   for (const [kind, text] of title) list(text, plan.actions.filter((a) => a.kind === kind).map((a) => a.path));
@@ -96,8 +104,7 @@ function list(text: string, paths: readonly string[]): void {
 }
 
 function write(): void {
-  if (throughLink(BASELINE) || throughLink(LOCK) || throughLink(PATCH)) stop('.baseline files must not be symbolic links.');
-  for (const { path, kind, content } of plan.actions) {
+    for (const { path, kind, content } of plan.actions) {
     if (kind === 'create' || kind === 'update') writeTo(target, path, content, manifest);
   }
   for (const link of links) linkIn(target, link);
@@ -135,15 +142,26 @@ function put(path: string, content: string): void {
   chmodSync(path, 0o644);
 }
 
-// Whether the path, or a folder on the way to it, is a symbolic link: writing there could change another file.
-function throughLink(path: string): boolean {
-  const parts = path.split('/');
-  return parts.some((_, i) => lstatSync(join(target, ...parts.slice(0, i + 1)), { throwIfNoEntry: false })?.isSymbolicLink() === true);
-}
-
+// Undefined too when it is not a file of UTF-8 text, which `isManual` reports.
 function readText(path: string): string | undefined {
   const full = join(target, path);
-  return existsSync(full) && lstatSync(realpathSync(full)).isFile() ? readFileSync(full, 'utf8') : undefined;
+  return isFile(full) ? decode(readFileSync(full)) : undefined;
+}
+
+function isManual(path: string): boolean {
+  return isBlocked(target, path) || (isFile(join(target, path)) && readText(path) === undefined);
+}
+
+function isFile(path: string): boolean {
+  return statSync(path, { throwIfNoEntry: false })?.isFile() === true;
+}
+
+function decode(bytes: Uint8Array): string | undefined {
+  try {
+    return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
+  } catch {
+    return undefined;
+  }
 }
 
 function readJson(path: string): unknown {

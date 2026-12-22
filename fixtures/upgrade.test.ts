@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import type { TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { idsOf, Repo } from './repo.ts';
@@ -103,7 +103,7 @@ test('adoption: an existing repository keeps every file, and passes once the pat
   const run = upgrade(root, box.dir, '--write', '--name', 'ours');
   assert.equal(run.status, 0, run.stderr);
   for (const path of ['AGENTS.md', 'CLAUDE.md', 'clippy.toml', 'Cargo.toml']) assert.equal(read(path), mine[path], path);
-  assert.match(read('.gitignore'), /^ours\n[^]*target\//);
+  assert.match(read('.gitignore'), /target\/\n[^]*ours\n$/);
   const settings = JSON.parse(read('.claude/settings.json')) as { model: string; permissions: { allow: string[]; deny: string[] } };
   assert.deepEqual([settings.model, settings.permissions.allow], ['x', ['Bash(ls)']]);
   assert.ok(settings.permissions.deny.includes('Bash(git stash *)'));
@@ -125,5 +125,44 @@ test('adoption: nothing is written through a symbolic link', (t) => {
   assert.equal(run.status, 0, run.stderr);
   assert.equal(readFileSync(join(box.dir, 'AGENTS.md'), 'utf8'), '# Ours\n');
   assert.deepEqual(readdirSync(outside.dir), []);
-  assert.match(run.stdout, /A symbolic link[^\n]*\n[^]*CLAUDE\.md/);
+  assert.match(run.stdout, /Compare by hand[^\n]*\n[^]*CLAUDE\.md/);
+});
+
+test('adoption: odd files are left for the human, byte for byte, and the rest is written', (t) => {
+  const box = new Sandbox(t);
+  const latin1 = Buffer.from([0x63, 0x61, 0x66, 0xe9, 0x2f, 0x0a]);
+  writeFileSync(join(box.dir, '.gitignore'), latin1);
+  box.write('AGENTS.md/note', 'a folder\n');
+  box.write('docs', 'a file\n');
+  const run = upgrade(root, box.dir, '--write', '--modules', 'core');
+  assert.equal(run.status, 0, run.stderr);
+  assert.deepEqual(readFileSync(join(box.dir, '.gitignore')), latin1);
+  assert.equal(readFileSync(join(box.dir, 'docs'), 'utf8'), 'a file\n');
+  for (const path of ['.gitignore', 'AGENTS.md', 'docs/process/orchestration.md']) assert.ok(run.stdout.includes(`  ${path}\n`), path);
+  assert.ok(existsSync(join(box.dir, 'scripts/leaks.sh')) && existsSync(join(box.dir, '.baseline.lock.json')));
+});
+
+test('upgrade: a folder inside a git repository is refused', (t) => {
+  const box = new Sandbox(t);
+  box.git('init', '--quiet');
+  box.write('pkg/Cargo.toml', '');
+  const run = upgrade(root, join(box.dir, 'pkg'), '--write');
+  assert.equal(run.status, 1);
+  assert.match(run.stderr, /run this on its root/);
+  assert.deepEqual(readdirSync(join(box.dir, 'pkg')), ['Cargo.toml']);
+});
+
+test('init: a link or a file in the way is a conflict, and nothing is written', (t) => {
+  for (const place of [
+    (box: Sandbox, outside: Sandbox) => symlinkSync(outside.dir, join(box.dir, 'scripts')),
+    (box: Sandbox, outside: Sandbox) => symlinkSync(join(outside.dir, 'gone'), join(box.dir, 'AGENTS.md')),
+    (box: Sandbox) => box.write('docs', 'a file\n'),
+  ]) {
+    const [box, outside] = [new Sandbox(t), new Sandbox(t)];
+    place(box, outside);
+    const run = spawnSync(process.execPath, ['tools/init.ts', box.dir, '--name', 'x', '--modules', 'core', '--presets', root], { cwd: root, encoding: 'utf8' });
+    assert.equal(run.status, 1);
+    assert.match(run.stderr, /Refusing to write/);
+    assert.deepEqual([readdirSync(box.dir).length, readdirSync(outside.dir)], [1, []]);
+  }
 });
