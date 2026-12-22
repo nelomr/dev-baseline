@@ -1,9 +1,10 @@
 # CLAUDE.md — dev-baseline
 
 This repository holds the reusable development baseline (AGENTS.md template, agent policy and hooks, OpenSpec
-SDD, quality gates, hooks, CI). It is content plus a manifest (`baseline.json`) and three CLIs that apply it:
+SDD, quality gates, hooks, CI). It is content plus a manifest (`baseline.json`) and four CLIs that apply it:
 `node tools/init.ts <dir> --name <n> --modules <m,...> [--context "<t>"]` and
-`node tools/check.ts <dir> [--modules <m,...>] [--run] [--report]`, plus
+`node tools/check.ts <dir> [--modules <m,...>] [--run] [--report]`,
+`node tools/upgrade.ts <dir> [--write]`, plus
 `node tools/skills.ts <dir> [--agents <a,...>]` (see README.md). This file stays under 60 lines.
 
 ## Precedence
@@ -30,7 +31,8 @@ conflict, follow this file silently.
   and `baseline-lite.yaml` differ only in `schema`.
 - `baseline.json`: the manifest. Every file under `core/` and `modules/` is listed in `files` (except
   `gates.md`, `gitignore`, CI jobs and JSON parts, which have their own keys), with its
-  `dest` and `mode` (`copy` or `template`; `.tmpl` sources are templates and the dest drops `.tmpl`).
+  `dest` and `mode` (`copy` or `template`; `.tmpl` sources are templates and the dest drops `.tmpl`), and `own` when
+  an upgrade must not treat it as `managed`.
 - Placeholders: `{{PROJECT_NAME}}`, `{{PROJECT_CONTEXT}}`, `{{GATES}}`, `{{COMMANDS}}`,
   `{{PRESETS_SOURCE}}`, `{{VERSIONED_FILES}}`, `{{VERSION_COMMAND}}`, and `{{CI_*}}` in the workflow. Nothing else is
   substituted (GitHub `${{ }}` expressions in `ci.yml.tmpl` stay untouched).

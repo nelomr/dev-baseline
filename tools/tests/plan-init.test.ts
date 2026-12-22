@@ -277,3 +277,9 @@ test('the policy of every module reaches each agent file and AGENTS.md takes the
   assert.equal(contentOf(plan, '.github/CODEOWNERS'), '# owners\n# /a/ @OWNER\n# /b.toml @OWNER\n');
   assert.equal(contentOf(plan, 'AGENTS.md'), 'x\nmine\ny\n');
 });
+
+test("the project's own tasks are the ones in the commands, and each file says who owns it", () => {
+  const plan = planInit({ ...inputOf(['core']), tasks: { leaks: 'pnpm leaks' } });
+  assert.match(contentOf(plan, 'CLAUDE.md') ?? '', /Commands: - `leaks`: `pnpm leaks`/);
+  assert.equal(plan.writes.find((w) => w.dest === 'notes.txt')?.own, 'managed');
+});

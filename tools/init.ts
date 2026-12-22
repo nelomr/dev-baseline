@@ -1,19 +1,18 @@
 // CLI: node tools/init.ts <target-dir> --name <name> --modules <m1,m2> [--context "<text>"] [--presets <dir>]
 // Assembly only: argument parsing, filesystem I/O and printing. Logic lives in tools/lib.
 
-import { spawnSync } from 'node:child_process';
-import { existsSync, lstatSync, mkdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { existsSync, mkdirSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { withAgents } from './lib/detect.ts';
-import type { Manifest } from './lib/manifest.ts';
+import { formatJson } from './lib/format-json.ts';
 import { resolveModules } from './lib/modules.ts';
 import { planInit } from './lib/plan-init.ts';
 import type { InitPlan } from './lib/plan-init.ts';
+import { lockOf } from './lib/plan-upgrade.ts';
 import { orExit } from './or-exit.ts';
-import { folderSource, repoSource } from './lib/presets.ts';
+import { hash, linkIn, LOCK, pathExists, presetsSource, readManifest, readSource, writeTo } from './target.ts';
 
-const root = resolve(import.meta.dirname, '..');
 const defaultContext = 'TODO(human): describe the project in a few lines.';
 const usage =
   'usage: node tools/init.ts <target-dir> --name <project-name> --modules <m1,m2,...> [--context "<text>"] [--presets <dir>]';
@@ -38,7 +37,7 @@ if (targetArg === undefined || flags.name === undefined || chosen === undefined)
 }
 const target = resolve(targetArg);
 
-const manifest = JSON.parse(readFileSync(join(root, 'baseline.json'), 'utf8')) as Manifest;
+const manifest = readManifest();
 const requested = chosen.split(',').filter((name) => name !== '');
 // Every agent the baseline supports, unless some are named.
 const modules = orExit(() => resolveModules(manifest, withAgents(manifest, requested, Object.keys(manifest.modules))));
@@ -48,71 +47,30 @@ const plan = planInit({
   values: {
     PROJECT_NAME: flags.name,
     PROJECT_CONTEXT: flags.context ?? defaultContext,
-    PRESETS_SOURCE: flags.presets === undefined ? publishedPresets() : folderSource(resolve(flags.presets)),
+    PRESETS_SOURCE: presetsSource(manifest, flags.presets),
   },
-  readSource: (path) => readFileSync(join(root, path), 'utf8'),
+  readSource,
   targetHas: (path) => existsSync(join(target, path)),
 });
 const linkConflicts = plan.links.map((l) => l.path).filter((p) => pathExists(join(target, p)));
-const conflicts = [...plan.conflicts, ...linkConflicts];
+const conflicts = [...plan.conflicts, ...linkConflicts, ...(pathExists(join(target, LOCK)) ? [LOCK] : [])];
 
 if (conflicts.length > 0) {
   console.error('Refusing to write: these paths already exist in the target:');
   for (const conflict of conflicts) console.error(`  ${conflict}`);
+  console.error('To adopt the baseline in an existing repository, use tools/upgrade.ts.');
   process.exit(1);
 }
 
 apply(plan);
 report(plan);
 
-// Consumers download the presets from GitHub, so only a published commit can be linked.
-function publishedPresets(): string {
-  const paths = ['--', 'presets', 'schemas'];
-  const unpublished = git(['status', '--porcelain', ...paths]) + git(['diff', '--name-only', 'origin/main', ...paths]);
-  if (unpublished !== '') {
-    console.error('Refusing to link the OpenSpec presets: presets/ or schemas/ differ from origin/main.');
-    console.error('Push them (or git pull) first, or link a local folder with --presets <dir>.');
-    process.exit(1);
-  }
-  return repoSource(manifest.openspec.presets, git(['log', '-1', '--format=%H', 'origin/main', ...paths]).trim());
-}
-
-function git(args: string[]): string {
-  const run = spawnSync('git', args, { cwd: root, encoding: 'utf8' });
-  if (run.status === 0) return run.stdout;
-  console.error(`Cannot find the published OpenSpec presets: git ${args[0]} failed. ${run.stderr ?? ''}`.trim());
-  console.error('Run init from a git clone of dev-baseline, or link a local folder with --presets <dir>.');
-  process.exit(1);
-}
-
-function pathExists(path: string): boolean {
-  try {
-    lstatSync(path);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-function sourceModeOf(dest: string): number | undefined {
-  const entries = Object.values(manifest.modules).flatMap((m) => m.files);
-  const entry = entries.find((f) => f.dest === dest);
-  if (entry === undefined || entry.mode !== 'copy') return undefined;
-  return statSync(join(root, entry.src)).mode & 0o777;
-}
-
 function apply(toWrite: InitPlan): void {
   mkdirSync(target, { recursive: true });
-  for (const { dest, content } of toWrite.writes) {
-    const path = join(target, dest);
-    mkdirSync(dirname(path), { recursive: true });
-    writeFileSync(path, content, { mode: sourceModeOf(dest) ?? 0o644 });
-  }
-  for (const link of toWrite.links) {
-    const path = join(target, link.path);
-    mkdirSync(dirname(path), { recursive: true });
-    symlinkSync(link.target, path);
-  }
+  for (const { dest, content } of toWrite.writes) writeTo(target, dest, content, manifest);
+  for (const link of toWrite.links) linkIn(target, link);
+  const files = lockOf({ writes: toWrite.writes.filter((w) => w.dest !== '.baseline.json'), hash });
+  writeTo(target, LOCK, formatJson({ version: manifest.version, name: flags.name, files }), manifest);
 }
 
 function report(done: InitPlan): void {

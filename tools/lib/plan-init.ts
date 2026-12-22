@@ -2,7 +2,7 @@
 
 import { formatJson } from './format-json.ts';
 import { extractBlock } from './gates.ts';
-import type { FileEntry, Manifest, Module } from './manifest.ts';
+import type { FileEntry, Manifest, Module, Ownership } from './manifest.ts';
 import { mergePackageJson } from './package-json.ts';
 import { claudePermissions, codexRules, mergePolicies } from './policy.ts';
 import type { Policy } from './policy.ts';
@@ -19,10 +19,12 @@ export interface InitInput {
   values: Readonly<Record<string, string>>;
   readSource: (path: string) => string;
   targetHas: (path: string) => boolean;
+  // The project's own tasks, when it has them.
+  tasks?: Tasks;
 }
 
 export interface InitPlan {
-  writes: { dest: string; content: string }[];
+  writes: { dest: string; content: string; own: Ownership }[];
   links: { path: string; target: string }[];
   conflicts: string[];
 }
@@ -62,16 +64,17 @@ function policyOf(selected: readonly Module[], read: ReadSource): Policy {
 export function planInit(input: InitInput): InitPlan {
   const { manifest, modules, targetHas, readSource } = input;
   const selected = modules.map((name) => moduleOf(manifest, name));
-  const tasks = tasksOf(selected);
+  const tasks = input.tasks ?? tasksOf(selected);
   const values = { ...input.values, ...valuesOf(manifest, selected, tasks, readSource) };
   const writes = selected.flatMap((module) =>
-    module.files.map((file) => ({
+    module.files.map((file): InitPlan['writes'][number] => ({
       dest: file.dest,
+      own: file.own ?? 'managed',
       content: contentOf(file, selected, values, manifest.placeholders, readSource),
     })),
   );
   const baseline = { version: manifest.version, modules, tasks, slots: manifest.slots, risk: { default: 'standard', areas: {} } };
-  writes.push({ dest: BASELINE_DEST, content: formatJson(baseline) });
+  writes.push({ dest: BASELINE_DEST, content: formatJson(baseline), own: 'seed' });
   const conflicts = writes.filter((w) => targetHas(w.dest)).map((w) => w.dest);
   return {
     writes: writes.filter((w) => !conflicts.includes(w.dest)),

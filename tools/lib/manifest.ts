@@ -99,10 +99,15 @@ export type Check =
   | MaxBytesCheck
   | RiskCheck;
 
+// Who a file belongs to once written, for upgrades: the baseline (`managed`, the default), the baseline only between
+// its markers (`blocks`), both, each adding entries (`union`), or the project (`seed`).
+export type Ownership = 'managed' | 'blocks' | 'union' | 'seed';
+
 export interface FileEntry {
   src: string;
   dest: string;
   mode: 'copy' | 'template';
+  own?: Ownership;
 }
 
 export interface Module {

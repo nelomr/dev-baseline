@@ -4,8 +4,8 @@ description: Check this repository against the dev-baseline and bring it up to i
 ---
 
 The dev-baseline is a separate local checkout; ask the human for its path when you do not know
-it. It holds `baseline.json` (modules, files, checks) and three tools: `tools/check.ts` reports which rules
-this repository fails, `tools/skills.ts` installs the OpenSpec skills, `tools/init.ts` starts new repositories.
+it. It holds `baseline.json` (modules, files, checks) and its tools: `tools/check.ts` reports which rules this repository
+fails, `tools/upgrade.ts` adopts or updates the baseline, `tools/skills.ts` installs the OpenSpec skills.
 
 ## 1. Diagnose
 
@@ -25,13 +25,24 @@ checkout before the repository has it.
 
 ## 2. Plan the adoption as one change
 
+Start with the preview of the upgrade, which writes nothing:
+
+```bash
+node <dev-baseline>/tools/upgrade.ts .
+```
+
+Show it to the human: they run it with `--write`, because it also writes files agents are denied editing. It creates
+what is missing, updates what this repository never changed, and leaves the rest in `.baseline-upgrade.patch`. Merge
+that patch by hand, hunk by hunk: keep what is specific to this project and any stricter limit, take the rest, then
+ask the human to delete the patch. Name any new config for a tool this repository does not use, for the human to delete.
+The tasks below are for what `check` still reports.
+
 Adopting the baseline changes tooling, config and docs, not product behaviour, so it goes through
 OpenSpec with the `baseline-lite` preset (proposal and tasks; not linked yet: the `spec-driven` schema). A repository
 without OpenSpec gets the plan as a list in the chat instead, for the human to approve. One task per failing rule,
 critical first, grouped by file. For each rule, the fix follows from its kind:
 
-- `file-exists` / `file-equals` on a copy-mode file: copy the baseline file (`src` in `baseline.json`)
-  as is. If this repository has its own version, show the diff and ask which to keep.
+- `file-exists` / `file-equals`: the upgrade handles it; when this repository has its own version, ask which to keep.
 - `core.openspec-config`: with the OpenSpec version of `baseline.json`, run `openspec preset add baseline
   baseline-lite <openspec.presets>`, then set `skillsScope: project`. Keep in `openspec/config.yaml` only what is
   specific to this project; the presets add the shared policy.
@@ -60,10 +71,8 @@ with `review_by` at most 6 months after `date`.
 ## 3. Apply and close
 
 Apply the tasks through the usual flow of `docs/process/orchestration.md`, then re-run the check until
-it reports no failures. `.baseline.json` is the human's file (agents are denied editing it): give them
-its content to paste, with the dev-baseline `version`, the modules used, its `tasks`, `slots`
-and `risk`, and the agreed waivers. Report
-the check output before and after.
+it reports no failures. `.baseline.json` is the human's file (agents are denied editing it): give them the changes to
+paste in its `tasks`, `slots`, `risk` and agreed waivers. Report the check output before and after.
 
 Never weaken a gate to pass a check, never edit the dev-baseline from here, and never delete or
 overwrite a file of this repository without the human's yes.

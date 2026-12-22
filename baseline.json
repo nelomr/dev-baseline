@@ -1,5 +1,5 @@
 {
-  "version": "0.7.0",
+  "version": "0.8.0",
   "openspec": {
     "version": "2.4.2",
     "presets": "https://github.com/nelomr/dev-baseline"
@@ -59,7 +59,8 @@
         {
           "src": "core/.gitignore",
           "dest": ".gitignore",
-          "mode": "copy"
+          "mode": "copy",
+          "own": "union"
         },
         {
           "src": "core/.gitleaks.toml",
@@ -69,7 +70,8 @@
         {
           "src": "core/AGENTS.md.tmpl",
           "dest": "AGENTS.md",
-          "mode": "template"
+          "mode": "template",
+          "own": "blocks"
         },
         {
           "src": "core/docs/process/orchestration.md",
@@ -79,17 +81,20 @@
         {
           "src": "core/openspec/config.yaml.tmpl",
           "dest": "openspec/config.yaml",
-          "mode": "template"
+          "mode": "template",
+          "own": "seed"
         },
         {
           "src": "core/openspec/specs/.gitkeep",
           "dest": "openspec/specs/.gitkeep",
-          "mode": "copy"
+          "mode": "copy",
+          "own": "seed"
         },
         {
           "src": "core/scripts/agent-policy.json",
           "dest": "scripts/agent-policy.json",
-          "mode": "copy"
+          "mode": "copy",
+          "own": "union"
         },
         {
           "src": "core/scripts/agent-policy.sh",
@@ -114,7 +119,8 @@
         {
           "src": "core/scripts/lint-suppressions/exceptions.json",
           "dest": "scripts/lint-suppressions/exceptions.json",
-          "mode": "copy"
+          "mode": "copy",
+          "own": "seed"
         }
       ],
       "settingsFragment": null,
@@ -502,6 +508,14 @@
           "path": ".baseline.json",
           "name": "suppressions",
           "why": "Rules, hooks and instructions name this task for the suppression guard."
+        },
+        {
+          "id": "core.lock",
+          "kind": "file-exists",
+          "path": ".baseline.lock.json",
+          "severity": "recommended",
+          "why": "Upgrades use it to tell the project's changes from the baseline's.",
+          "fix": "run `node tools/upgrade.ts <dir>` from the baseline, then again with `--write`."
         }
       ],
       "policy": "core/scripts/agent-policy.json"
@@ -517,12 +531,14 @@
         {
           "src": "modules/agent/claude/CLAUDE.md",
           "dest": "CLAUDE.md",
-          "mode": "copy"
+          "mode": "copy",
+          "own": "blocks"
         },
         {
           "src": "modules/agent/claude/.claude/settings.json",
           "dest": ".claude/settings.json",
-          "mode": "copy"
+          "mode": "copy",
+          "own": "union"
         },
         {
           "src": "modules/agent/claude/.claude/hooks/policy.sh",
@@ -787,7 +803,8 @@
         {
           "src": "modules/ecosystem/node-ts/package.json.tmpl",
           "dest": "package.json",
-          "mode": "template"
+          "mode": "template",
+          "own": "seed"
         },
         {
           "src": "modules/ecosystem/node-ts/pnpm-workspace.yaml",
@@ -1191,7 +1208,8 @@
         {
           "src": "modules/ci/github/.github/CODEOWNERS",
           "dest": ".github/CODEOWNERS",
-          "mode": "copy"
+          "mode": "copy",
+          "own": "seed"
         }
       ],
       "settingsFragment": null,
@@ -1632,7 +1650,8 @@
         {
           "src": "modules/owner/working-agreements.md",
           "dest": "docs/process/working-agreements.md",
-          "mode": "copy"
+          "mode": "copy",
+          "own": "seed"
         }
       ],
       "settingsFragment": null,

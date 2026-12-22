@@ -16,7 +16,7 @@
 ![Conventional Commits](https://img.shields.io/badge/Conventional%20Commits-1.0.0-fe5196?style=flat-square)
 ![Last commit](https://img.shields.io/github/last-commit/nelomr/dev-baseline?style=flat-square)
 
-[What it solves](#what-it-solves) | [Quick start](#quick-start) | [Modules](#modules) | [Agents](#agents) | [Checking a repo](#checking-a-repo) | [OpenSpec](#openspec) | [Risk map](#risk-map) | [Waivers](#waivers) | [How it works](#how-it-works) | [Development](#development) | [Status](#status) | [Licence](#licence)
+[What it solves](#what-it-solves) | [Quick start](#quick-start) | [Modules](#modules) | [Agents](#agents) | [Checking a repo](#checking-a-repo) | [OpenSpec](#openspec) | [Risk map](#risk-map) | [Upgrading](#upgrading-and-adopting) | [Waivers](#waivers) | [How it works](#how-it-works) | [Development](#development) | [Status](#status) | [Licence](#licence)
 
 </div>
 
@@ -28,8 +28,8 @@
 Rules written once in a document drift apart in every repository, and coding agents weaken whatever nothing
 enforces. dev-baseline keeps the rules in one place, as files and as deterministic checks.
 
-- **Two commands, no lock-in.** `init` starts a repository from the baseline; `check` tells an existing one
-  what it is missing and why. Neither overwrites or deletes anything.
+- **Three commands, no lock-in.** `init` starts a repository from the baseline, `check` tells any repository what it
+  is missing and why, and `upgrade` adopts it or moves it to a new version. None overwrites the project's changes.
 - **Gates that only tighten.** Limits have a direction: a repository stricter than the baseline passes, a
   looser one fails.
 - **Guard rails for agents.** One policy for Claude Code, Codex and Antigravity: destructive git needs the human,
@@ -68,6 +68,8 @@ Or check a repository you already have:
 ```bash
 node tools/check.ts ../my-app --report
 ```
+
+and [adopt the baseline](#upgrading-and-adopting) in it with `upgrade`.
 
 `init` plans everything first. If any destination already exists it lists the conflicts and writes nothing.
 Afterwards it prints the next steps: turn the git hooks on, install the skills, and fill in the `TODO(human)`
@@ -110,6 +112,7 @@ changed paths need; with one, everything always runs.
 | `scripts/`                          | Post-edit check, leak scan and lint-suppression guard, in shell            |
 | `.githooks/`                        | `pre-commit`, `commit-msg` and `pre-push` hooks                            |
 | `.baseline.json`                    | The baseline version, the modules in use, the tasks, slots, risk map and waivers |
+| `.baseline.lock.json`               | What the baseline wrote, for upgrades                                      |
 
 </details>
 
@@ -141,7 +144,7 @@ An excerpt from a repository with a 500-line limit, a loosened parameter limit a
 PASS node-ts.lint-limits.max-lines
 FAIL node-ts.lint-limits.max-params: vite.config.ts has 7, max 5 (why: Size and complexity limits are never weakened.)
 WAIVED node-ts.stryker: no mutation testing until the first release
-53 passed, 1 failed, 1 waived, 1 skipped (baseline 0.7.0, target baseline 0.7.0)
+53 passed, 1 failed, 1 waived, 1 skipped (baseline 0.8.0, target baseline 0.8.0)
 ```
 
 | Result   | Meaning                                                              | Exit code |
@@ -204,13 +207,39 @@ fill in:
 `check` fails when a path matches no file, or when there is a critical area and its mutation tooling is missing or
 breaks below 100. With no critical area those checks report `SKIP`. Mutation runs are started by hand, not in CI.
 
-## Moving to a newer version
+## Upgrading and adopting
 
-There is no upgrade command yet: `check` lists what is missing. Copy the new files and remove the old ones. A
-waiver that names a removed or renamed check fails.
+`upgrade` brings a repository to the version of this checkout. Without `--write` it only prints what it would do:
 
-- **0.7**: take the new `stryker.config.mjs` and `scripts/mutate.ts`, add `risk` to `.baseline.json` and move the areas of `scripts/mutate/areas.ts` into it; that file is gone,
-  and with it `node-ts.mutate-areas`. Rust's `mutate` task is now `sh scripts/rs-mutate.sh {area}`.
+```bash
+node tools/upgrade.ts ../my-app
+```
+
+`.baseline.lock.json` holds the hash of what the baseline wrote, so it can tell whose change is whose:
+
+| The file                                   | What happens                                                              |
+| ------------------------------------------ | ------------------------------------------------------------------------- |
+| Is as the baseline left it                 | Updated                                                                   |
+| Was changed by the project                 | Left alone; if the baseline changed it too, its version goes to a patch   |
+| Has baseline blocks (`AGENTS.md`)          | The same, block by block; the text outside them is kept                   |
+| Is a list both extend (`.gitignore`, agent policy, Claude settings) | What is missing is added                         |
+| Is the project's from the start (`package.json`, `openspec/config.yaml`) | Left alone                                  |
+| Was deleted, is a symbolic link or left the baseline | Listed only                                                     |
+
+The patch is `.baseline-upgrade.patch`: review it, take it whole with `git apply` or by parts, and delete it.
+
+**A repository that never used the baseline** goes through the same command. Its modules are detected, or named with
+`--modules`; what is missing is created, and nothing that exists is overwritten. Read the preview: it can add tool
+configuration, such as `vite.config.ts`, that a project with other tools should delete afterwards. A repository adopted
+before 0.8 has no lock and is treated the same way, so its outdated files are in the patch too.
+
+### Changes by version
+
+A waiver that names a removed or renamed check fails.
+
+- **0.8**: run `upgrade`; it writes the lock.
+- **0.7**: take the new `stryker.config.mjs` and `scripts/mutate.ts`, add `risk` to `.baseline.json` and move the
+  areas of `scripts/mutate/areas.ts` into it; that file is gone, and with it `node-ts.mutate-areas`. Rust's `mutate` task is now `sh scripts/rs-mutate.sh {area}`.
 - **0.6**: `AGENTS.md` is the working agreement and `CLAUDE.md` only imports it: move the project's sections there. The
   baseline's text sits between `baseline:begin` and `baseline:end` markers. Skills live in `.agents/skills/`. The
   language, delegation and commit rules of the author moved to the `owner` module. `core.claude-md*` checks are now
@@ -251,13 +280,15 @@ flowchart LR
     M --> C["check"]
     F["core/ and modules/"] --> I
     I -->|"copies and renders"| R["Target repository"]
+    M --> U["upgrade"]
+    U -->|"updates, or proposes a patch"| R
     R -->|"read only"| C
     C --> O["PASS, SKIP, WAIVED, FAIL"]
     H["Human"] -->|"waivers"| R
 ```
 
 [`baseline.json`](baseline.json) is the manifest. Each module lists its `requires`, its `files` (`copy` or
-`template`), its part of the agent policy, its gate text, the files that reveal it (`detect`) and its `checks`.
+`template`, and who owns it after: `own`), its part of the agent policy, its gate text, the files that reveal it (`detect`) and its `checks`.
 
 | Check kind      | Passes when                                                              |
 | --------------- | ------------------------------------------------------------------------ |
@@ -283,7 +314,7 @@ baseline.json      the manifest
 core/              files every repository gets; paths mirror the target
 modules/           the same, per module, grouped by kind
 presets/, schemas/ the shared OpenSpec policy, linked by commit; OpenSpec needs them at the root
-tools/             init, check and skills; pure logic in tools/lib, unit tests in tools/tests
+tools/             init, check, upgrade and skills; pure logic in tools/lib, unit tests in tools/tests
 fixtures/          end-to-end tests that run the tools on throwaway repositories
 ```
 
@@ -320,7 +351,8 @@ once `main` is green, CI tags that commit as `v<version>` and publishes the GitH
 | Rust repositories without Node                    | Available |
 | CI and releases for any ecosystem                 | Available |
 | Risk tiers per area                               | Available |
-| Upgrading a repository to a newer baseline        | Planned   |
+| Upgrading a repository, and adopting an existing one | Available |
+| Python and Go ecosystems                          | On demand |
 
 ## Licence
 
