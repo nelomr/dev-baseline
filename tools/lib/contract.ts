@@ -3,12 +3,13 @@
 export interface Contract {
   tasks: Record<string, unknown>;
   slots: Record<string, string>;
+  risk?: unknown;
 }
 
 export function readContract(baseline: string | undefined): Contract {
   const parsed = asRecord(parse(baseline));
   const slots = Object.entries(asRecord(parsed['slots'])).filter((e): e is [string, string] => isText(e[1]));
-  return { tasks: asRecord(parsed['tasks']), slots: Object.fromEntries(slots) };
+  return { tasks: asRecord(parsed['tasks']), slots: Object.fromEntries(slots), risk: parsed['risk'] };
 }
 
 // A task is one command, or one per ecosystem. Anything else declares nothing.

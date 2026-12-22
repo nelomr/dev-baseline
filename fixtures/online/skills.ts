@@ -15,7 +15,7 @@ test('skills: installed for three agents, then edited, then deleted', (t) => {
 
   const clean = repo.check('--run');
   assert.equal(clean.code, 0, clean.output);
-  assert.deepEqual(clean.lines('SKIP'), []);
+  assert.equal(idsOf(clean.lines('SKIP')).includes('core.openspec-drift'), false);
 
   const skill = '.agents/skills/openspec-propose/SKILL.md';
   const original = readFileSync(join(repo.dir, skill), 'utf8');

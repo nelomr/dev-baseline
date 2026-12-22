@@ -85,9 +85,12 @@ Tasks of `.baseline.json`, one command per ecosystem; `{...}` is an argument.
 - One scenario at a time, one test per GIVEN/WHEN/THEN scenario, named after it. Never write code and
   tests together; never tick a task whose red run was not observed.
 - In-memory fakes for ports, fake clock, no network in default tests. Tests pass in any order.
-- **Mutation testing** is run by hand, per area, with the `mutate` task. Mandatory for calculation code
-  (amounts, budgets, limits) and security code (secrets, signature verification, guardrails, permissions). Not
-  required for UI, thin adapters or table-generated output. Surviving mutants are fixed with tests, never ignored.
+- The **risk map** (`risk` in `.baseline.json`) gives each area a tier; code outside every area has the default one,
+  and where areas overlap the strictest wins. It decides TDD, mutation, review and model (`docs/process/orchestration.md`,
+  "Risk tiers"). Calculation code (amounts, budgets, limits) and security code (secrets, signature verification,
+  guardrails, permissions) is critical: when it is in no critical area, propose the entry to the human.
+- **Mutation testing** is run by hand, per area, with the `mutate` task. In a critical area surviving mutants are
+  fixed with tests, never ignored; in a standard one they are reported; a low one has no run.
 
 <!-- baseline:end tdd -->
 

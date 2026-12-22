@@ -16,7 +16,7 @@
 ![Conventional Commits](https://img.shields.io/badge/Conventional%20Commits-1.0.0-fe5196?style=flat-square)
 ![Last commit](https://img.shields.io/github/last-commit/nelomr/dev-baseline?style=flat-square)
 
-[What it solves](#what-it-solves) | [Quick start](#quick-start) | [Modules](#modules) | [Agents](#agents) | [Checking a repo](#checking-a-repo) | [OpenSpec](#openspec) | [Waivers](#waivers) | [How it works](#how-it-works) | [Development](#development) | [Status](#status) | [Licence](#licence)
+[What it solves](#what-it-solves) | [Quick start](#quick-start) | [Modules](#modules) | [Agents](#agents) | [Checking a repo](#checking-a-repo) | [OpenSpec](#openspec) | [Risk map](#risk-map) | [Waivers](#waivers) | [How it works](#how-it-works) | [Development](#development) | [Status](#status) | [Licence](#licence)
 
 </div>
 
@@ -109,7 +109,7 @@ changed paths need; with one, everything always runs.
 | `docs/process/`                     | How work is planned, delegated and reviewed                                |
 | `scripts/`                          | Post-edit check, leak scan and lint-suppression guard, in shell            |
 | `.githooks/`                        | `pre-commit`, `commit-msg` and `pre-push` hooks                            |
-| `.baseline.json`                    | The baseline version, the modules in use, the tasks, slots and waivers     |
+| `.baseline.json`                    | The baseline version, the modules in use, the tasks, slots, risk map and waivers |
 
 </details>
 
@@ -141,7 +141,7 @@ An excerpt from a repository with a 500-line limit, a loosened parameter limit a
 PASS node-ts.lint-limits.max-lines
 FAIL node-ts.lint-limits.max-params: vite.config.ts has 7, max 5 (why: Size and complexity limits are never weakened.)
 WAIVED node-ts.stryker: no mutation testing until the first release
-53 passed, 1 failed, 1 waived, 1 skipped (baseline 0.6.0, target baseline 0.6.0)
+53 passed, 1 failed, 1 waived, 1 skipped (baseline 0.7.0, target baseline 0.7.0)
 ```
 
 | Result   | Meaning                                                              | Exit code |
@@ -183,11 +183,34 @@ A project that declares its own command for `leaks`, `suppressions` or `commit-m
 baseline's script: that check reports `SKIP` and names the command. While the baseline's command is declared, the
 script must match. `check` never runs these commands.
 
+## Risk map
+
+`risk` in `.baseline.json` says how much rigor each part of the code needs. `init` writes it empty, for the human to
+fill in:
+
+```json
+"risk": {
+  "default": "standard",
+  "areas": { "payments": { "tier": "critical", "paths": ["src/payments/**", "!src/payments/types.ts"] } }
+}
+```
+
+| Tier       | Tests                                         | `mutate <area>`                       |
+| ---------- | --------------------------------------------- | ------------------------------------- |
+| `critical` | Written first, by another agent than the code | Fails on any surviving mutant         |
+| `standard` | Written first                                 | Reports survivors                     |
+| `low`      | After, when there is behaviour to guard       | Not run                               |
+
+`check` fails when a path matches no file, or when there is a critical area and its mutation tooling is missing or
+breaks below 100. With no critical area those checks report `SKIP`. Mutation runs are started by hand, not in CI.
+
 ## Moving to a newer version
 
 There is no upgrade command yet: `check` lists what is missing. Copy the new files and remove the old ones. A
 waiver that names a removed or renamed check fails.
 
+- **0.7**: take the new `stryker.config.mjs` and `scripts/mutate.ts`, add `risk` to `.baseline.json` and move the areas of `scripts/mutate/areas.ts` into it; that file is gone,
+  and with it `node-ts.mutate-areas`. Rust's `mutate` task is now `sh scripts/rs-mutate.sh {area}`.
 - **0.6**: `AGENTS.md` is the working agreement and `CLAUDE.md` only imports it: move the project's sections there. The
   baseline's text sits between `baseline:begin` and `baseline:end` markers. Skills live in `.agents/skills/`. The
   language, delegation and commit rules of the author moved to the `owner` module. `core.claude-md*` checks are now
@@ -247,10 +270,11 @@ flowchart LR
 | `limit`         | The first number matched by `extract` is within `max` or `min`           |
 | `absent`        | The file does not exist                                                  |
 | `task`          | `.baseline.json` declares a command for that task                        |
+| `risk`          | The risk map is valid, or its critical areas are wired to `mutate`       |
 | `openspec-drift` | OpenSpec has nothing to change in its skills (only with `--run`)        |
 
-Every check says `why` it exists, and may set its `severity` and `fix`. Any of them can add `applies: { "exists": "<file>" }` to run only where that
-file is present.
+Every check says `why` it exists, and may set its `severity` and `fix`. Any of them can add `applies` to run only where a
+file is present (`exists`) or the risk map has an area of a tier (`tier`).
 
 ## Repository layout
 
@@ -295,6 +319,7 @@ once `main` is green, CI tags that commit as `v<version>` and publishes the GitH
 | Audit of any repository, with detection and report | Available |
 | Rust repositories without Node                    | Available |
 | CI and releases for any ecosystem                 | Available |
+| Risk tiers per area                               | Available |
 | Upgrading a repository to a newer baseline        | Planned   |
 
 ## Licence

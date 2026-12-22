@@ -1,5 +1,7 @@
 // Manifest types (baseline.json shape) and the typed errors raised while reading it.
 
+import type { Tier } from './risk.ts';
+
 export type Severity = 'critical' | 'required' | 'recommended';
 
 export interface CheckBase {
@@ -11,8 +13,9 @@ export interface CheckBase {
   fix?: string;
   // A path in the target, or `slot:<name>` for one the project may move (`.baseline.json` `slots`).
   path: string;
-  // The check runs only when this file exists in the target; otherwise it is skipped.
-  applies?: { exists: string };
+  // The check runs only when this file exists in the target and the risk map has an area of this tier; otherwise it
+  // is skipped.
+  applies?: { exists?: string; tier?: Tier };
   // Skipped when the project declares its own command for this task in `.baseline.json`.
   unlessTask?: string;
 }
@@ -76,6 +79,12 @@ export interface MaxBytesCheck extends CheckBase {
   max: number;
 }
 
+// The risk map of `.baseline.json`: valid, or with its critical areas wired to the `mutate` task.
+export interface RiskCheck extends CheckBase {
+  kind: 'risk';
+  rule: 'map' | 'mutate';
+}
+
 export type Check =
   | FileExistsCheck
   | FileEqualsCheck
@@ -87,7 +96,8 @@ export type Check =
   | OpenspecDriftCheck
   | TaskCheck
   | BlockCheck
-  | MaxBytesCheck;
+  | MaxBytesCheck
+  | RiskCheck;
 
 export interface FileEntry {
   src: string;

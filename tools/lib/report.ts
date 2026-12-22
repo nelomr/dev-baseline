@@ -51,6 +51,8 @@ function fixOf(check: Check): string {
       return `copy the \`${check.block}\` block of \`${check.src}\`; project text goes outside the markers.`;
     case 'task':
       return `the human declares the command of the \`${check.name}\` task in \`.baseline.json\`.`;
+    case 'risk':
+      return check.rule === 'map' ? 'the human corrects `risk` in `.baseline.json`: agents propose the entry.' : 'the human declares a `mutate` command with `{area}` in `.baseline.json`.';
     case 'limit':
       return 'tighten the value; a stricter one passes too.';
     case 'max-lines':

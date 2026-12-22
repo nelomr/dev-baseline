@@ -1,7 +1,7 @@
 // CLI: node tools/check.ts <target-dir> [--modules <m1,m2,...>] [--run] [--report]
 // Assembly only: argument parsing, filesystem reads and printing. Logic lives in tools/lib.
 
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, globSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { detectModules, withAgents } from './lib/detect.ts';
@@ -40,10 +40,11 @@ const read = (path: string): string | undefined => readText(join(target, path));
 const readSource = (path: string): string => readFileSync(join(root, path), 'utf8');
 const checks = modules.flatMap((module) => module.checks);
 const contract = { tasks: tasksOf(modules), slots: manifest.slots };
+const matches = (pattern: string): boolean => globSync(pattern, { cwd: target, exclude: ['**/node_modules', '**/target'] }).length > 0;
 // The pinned CLI from npm, never the target's own binary: checking a repo must not run its code.
 const dryRun = (): string => runOpenspec(manifest.openspec.version, ['update', target, '--dry-run', '--json']).stdout;
 const outcomes = applyWaivers({
-  results: runChecks(checks, read, readSource, { contract, ...(flags.run ? { dryRun } : {}) }),
+  results: runChecks(checks, read, readSource, { contract, matches, ...(flags.run ? { dryRun } : {}) }),
   waivers: targetBaseline?.waivers,
   knownIds: Object.values(manifest.modules).flatMap((m) => m.checks.map((c) => c.id)),
   today: localDate(new Date()),

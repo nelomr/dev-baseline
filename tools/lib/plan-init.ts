@@ -70,7 +70,7 @@ export function planInit(input: InitInput): InitPlan {
       content: contentOf(file, selected, values, manifest.placeholders, readSource),
     })),
   );
-  const baseline = { version: manifest.version, modules, tasks, slots: manifest.slots };
+  const baseline = { version: manifest.version, modules, tasks, slots: manifest.slots, risk: { default: 'standard', areas: {} } };
   writes.push({ dest: BASELINE_DEST, content: formatJson(baseline) });
   const conflicts = writes.filter((w) => targetHas(w.dest)).map((w) => w.dest);
   return {

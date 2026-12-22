@@ -1,5 +1,5 @@
 {
-  "version": "0.6.0",
+  "version": "0.7.0",
   "openspec": {
     "version": "2.4.2",
     "presets": "https://github.com/nelomr/dev-baseline"
@@ -458,6 +458,23 @@
           "severity": "recommended"
         },
         {
+          "id": "core.risk-map",
+          "kind": "risk",
+          "rule": "map",
+          "path": ".baseline.json",
+          "why": "The tier of each area decides its TDD, mutation, review and model."
+        },
+        {
+          "id": "core.risk-mutate",
+          "kind": "risk",
+          "rule": "mutate",
+          "path": ".baseline.json",
+          "applies": {
+            "tier": "critical"
+          },
+          "why": "Critical code is proved by mutation testing, area by area."
+        },
+        {
           "id": "core.task-check",
           "kind": "task",
           "path": ".baseline.json",
@@ -783,11 +800,6 @@
           "mode": "copy"
         },
         {
-          "src": "modules/ecosystem/node-ts/scripts/mutate/areas.ts",
-          "dest": "scripts/mutate/areas.ts",
-          "mode": "copy"
-        },
-        {
           "src": "modules/ecosystem/node-ts/stryker.config.mjs",
           "dest": "stryker.config.mjs",
           "mode": "copy"
@@ -932,19 +944,21 @@
           "path": "stryker.config.mjs",
           "extract": "\\bbreak:\\s*(\\d+)",
           "min": 100,
-          "why": "Mutation runs break below 100 percent."
+          "why": "Mutation runs break below 100 percent.",
+          "applies": {
+            "tier": "critical"
+          }
         },
         {
           "id": "node-ts.mutate-script",
-          "kind": "file-exists",
+          "kind": "file-equals",
           "path": "scripts/mutate.ts",
-          "why": "Mutation runs go through one entry point per area."
-        },
-        {
-          "id": "node-ts.mutate-areas",
-          "kind": "file-exists",
-          "path": "scripts/mutate/areas.ts",
-          "why": "Mutation areas are declared in one typed map."
+          "why": "It reads the areas from the risk map and fails a critical one on a surviving mutant.",
+          "src": "modules/ecosystem/node-ts/scripts/mutate.ts",
+          "applies": {
+            "tier": "critical"
+          },
+          "unlessTask": "mutate"
         },
         {
           "id": "node-ts.commitlint",
@@ -1024,6 +1038,11 @@
           "src": "modules/ecosystem/rust/scripts/rs-file-lines.sh",
           "dest": "scripts/rs-file-lines.sh",
           "mode": "copy"
+        },
+        {
+          "src": "modules/ecosystem/rust/scripts/rs-mutate.sh",
+          "dest": "scripts/rs-mutate.sh",
+          "mode": "copy"
         }
       ],
       "settingsFragment": null,
@@ -1032,7 +1051,7 @@
       "tasks": {
         "check": "cargo fmt --all --check && cargo clippy --all-targets -- -D warnings && cargo deny check && sh scripts/rs-file-lines.sh && sh scripts/rs-domain-purity.sh",
         "test": "cargo nextest run --workspace",
-        "mutate": "cargo mutants --package {area}"
+        "mutate": "sh scripts/rs-mutate.sh {area}"
       },
       "ci": {
         "job": "modules/ecosystem/rust/ci-job.yml",
@@ -1099,7 +1118,21 @@
           "values": [
             "test_tool = \"nextest\""
           ],
-          "why": "cargo-mutants uses the project's test runner."
+          "why": "cargo-mutants uses the project's test runner.",
+          "applies": {
+            "tier": "critical"
+          }
+        },
+        {
+          "id": "rust.mutate-script",
+          "kind": "file-equals",
+          "path": "scripts/rs-mutate.sh",
+          "src": "modules/ecosystem/rust/scripts/rs-mutate.sh",
+          "applies": {
+            "tier": "critical"
+          },
+          "unlessTask": "mutate",
+          "why": "It reads the areas from the risk map and fails a critical one on a surviving mutant."
         },
         {
           "id": "rust.file-lines",

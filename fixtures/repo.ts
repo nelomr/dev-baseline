@@ -58,9 +58,13 @@ export class Repo {
     rmSync(join(this.dir, path));
   }
 
-  waive(waiver: Record<string, string>): void {
+  setBaseline(changes: object): void {
     const baseline = JSON.parse(readFileSync(join(this.dir, '.baseline.json'), 'utf8')) as object;
-    this.write('.baseline.json', JSON.stringify({ ...baseline, waivers: [waiver] }));
+    this.write('.baseline.json', JSON.stringify({ ...baseline, ...changes }));
+  }
+
+  waive(waiver: Record<string, string>): void {
+    this.setBaseline({ waivers: [waiver] });
   }
 
   // Runs inside the repo, so not for one whose package.json requires pnpm.

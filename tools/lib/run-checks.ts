@@ -5,6 +5,8 @@ import type { BlockCheck, Check, LimitCheck } from './manifest.ts';
 import { commandsOf, readContract } from './contract.ts';
 import type { Contract } from './contract.ts';
 import { driftOf } from './openspec-drift.ts';
+import { areasOf, problemsOf } from './risk.ts';
+import type { Matches } from './risk.ts';
 
 export interface CheckResult {
   id: string;
@@ -26,13 +28,15 @@ export interface RunOptions {
   dryRun?: DryRun;
   // The baseline's own tasks and slots, which the target's `.baseline.json` may replace.
   contract?: Contract;
+  // Whether a glob matches a file of the target; by default every path of the risk map does.
+  matches?: Matches;
 }
 
 export function runChecks(
   checks: readonly Check[],
   read: Read,
   readSource: ReadSource,
-  { dryRun, contract = { tasks: {}, slots: {} } }: RunOptions = {},
+  { dryRun, contract = { tasks: {}, slots: {} }, matches = () => true }: RunOptions = {},
 ): CheckResult[] {
   const own = readContract(read('.baseline.json'));
   return checks.map((entry) => {
@@ -40,6 +44,7 @@ export function runChecks(
     const skip = skipReason(check, read, own, contract);
     if (skip !== undefined) return { id: check.id, ok: true, detail: skip, skipped: true };
     if (check.kind === 'openspec-drift') return { id: check.id, ...drift(check.path, read, dryRun) };
+    if (check.kind === 'risk') return { id: check.id, ...riskOf(check.rule, own, matches) };
     if (check.kind === 'task') return { id: check.id, ...task(check.name, own) };
     return { id: check.id, ...evaluate(check, read, readSource) };
   });
@@ -54,6 +59,8 @@ function pathOf(path: string, own: Contract, contract: Contract): string {
 function skipReason(check: Check, read: Read, own: Contract, contract: Contract): string | undefined {
   const probe = check.applies?.exists;
   if (probe !== undefined && read(probe) === undefined) return `not applicable: no ${probe}`;
+  const tier = check.applies?.tier;
+  if (tier !== undefined && areasOf(own.risk, tier).length === 0) return `not applicable: no ${tier} area in the risk map`;
   if (check.unlessTask === undefined) return undefined;
   const declared = commandsOf(own.tasks[check.unlessTask]).join(' && ');
   const isOwn = declared !== '' && declared !== commandsOf(contract.tasks[check.unlessTask]).join(' && ');
@@ -64,13 +71,23 @@ function task(name: string, own: Contract): Verdict {
   return commandsOf(own.tasks[name]).length > 0 ? pass : fail(`.baseline.json declares no task "${name}"`);
 }
 
+function riskOf(rule: 'map' | 'mutate', own: Contract, matches: Matches): Verdict {
+  if (rule === 'map') {
+    const problems = problemsOf(own.risk, matches);
+    return problems.length === 0 ? pass : fail(problems.join('; '));
+  }
+  const commands = commandsOf(own.tasks['mutate']);
+  if (commands.length === 0) return fail('.baseline.json declares no task "mutate"');
+  return commands.every((command) => command.includes('{area}')) ? pass : fail('the task "mutate" does not take an {area}');
+}
+
 function drift(path: string, read: Read, dryRun?: DryRun): Omit<CheckResult, 'id'> {
   if (read(path) === undefined) return fail(`${path} is missing`);
   if (dryRun === undefined) return { ok: true, detail: 'runs OpenSpec: needs --run', skipped: true };
   return driftOf(dryRun());
 }
 
-function evaluate(check: Exclude<Check, { kind: 'openspec-drift' | 'task' }>, read: Read, readSource: ReadSource): Verdict {
+function evaluate(check: Exclude<Check, { kind: 'openspec-drift' | 'task' | 'risk' }>, read: Read, readSource: ReadSource): Verdict {
   const content = read(check.path);
   if (check.kind === 'absent') return content === undefined ? pass : fail(`${check.path} exists`);
   if (content === undefined) return fail(`${check.path} is missing`);

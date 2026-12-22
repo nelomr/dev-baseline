@@ -7,10 +7,13 @@ const NODE = 'node-ts';
 const RUST = 'rust';
 const CI = 'node-ts,github,knope';
 
+// Without --run, and with no critical area.
+const skips = ['core.openspec-drift', 'core.risk-mutate'];
+
 for (const [name, modules, skipped] of [
-  ['node-ts-min', NODE, ['core.openspec-drift']],
-  ['rust-min', RUST, ['core.openspec-drift']],
-  ['polyglot', 'node-ts,rust,github,knope,frontend', ['core.openspec-drift']],
+  ['node-ts-min', NODE, [...skips, 'node-ts.stryker', 'node-ts.mutate-script']],
+  ['rust-min', RUST, [...skips, 'rust.mutants', 'rust.mutate-script']],
+  ['polyglot', 'node-ts,rust,github,knope,frontend', [...skips, 'node-ts.stryker', 'node-ts.mutate-script', 'rust.mutants', 'rust.mutate-script']],
 ] as const) {
   test(`${name}: a repo written by init passes every check`, (t) => {
     const run = new Repo(t, modules).stubSkills().check();
@@ -42,7 +45,6 @@ const loosened: [id: string, path: string, from: string, to: string][] = [
     '"max-nested-callbacks": ["error", 3]',
     '"max-nested-callbacks": ["error", 4]',
   ],
-  ['node-ts.stryker', 'stryker.config.mjs', 'break: 100', 'break: 99'],
   ['rust.clippy-limits.cognitive-complexity', 'clippy.toml', 'complexity-threshold = 8', 'complexity-threshold = 9'],
   ['rust.clippy-limits.too-many-lines', 'clippy.toml', 'lines-threshold = 60', 'lines-threshold = 61'],
   ['rust.clippy-limits.too-many-arguments', 'clippy.toml', 'arguments-threshold = 5', 'arguments-threshold = 6'],
@@ -79,8 +81,8 @@ for (const [id, path, from, to] of loosened) {
 
 test('seeded failure: a missing file fails its own check', (t) => {
   const repo = new Repo(t, CI).stubSkills();
-  repo.remove('scripts/mutate.ts');
-  assert.deepEqual(idsOf(repo.check().lines('FAIL')), ['node-ts.mutate-script']);
+  repo.remove('tsconfig.base.json');
+  assert.deepEqual(idsOf(repo.check().lines('FAIL')), ['node-ts.tsconfig-base']);
 });
 
 test('no-skills: a repo where OpenSpec installed nothing fails for each skill', (t) => {
@@ -105,24 +107,24 @@ function daysFromNow(days: number): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
-const waiver = { policy: 'node-ts.mutate-script', reason: 'no mutation runs here', owner: 'human' };
+const waiver = { policy: 'node-ts.tsconfig-base', reason: 'own compiler options', owner: 'human' };
 
 test('waived: a valid waiver is printed with its reason and the check exits 0', (t) => {
   const repo = new Repo(t, NODE).stubSkills();
-  repo.remove('scripts/mutate.ts');
+  repo.remove('tsconfig.base.json');
   repo.waive({ ...waiver, date: daysFromNow(-10), review_by: daysFromNow(100) });
   const run = repo.check();
   assert.equal(run.code, 0, run.output);
-  assert.deepEqual(run.lines('WAIVED'), ['WAIVED node-ts.mutate-script: no mutation runs here']);
+  assert.deepEqual(run.lines('WAIVED'), ['WAIVED node-ts.tsconfig-base: own compiler options']);
 });
 
 test('waiver-expired: the check and its waiver both fail', (t) => {
   const repo = new Repo(t, NODE).stubSkills();
-  repo.remove('scripts/mutate.ts');
+  repo.remove('tsconfig.base.json');
   repo.waive({ ...waiver, date: daysFromNow(-100), review_by: daysFromNow(-1) });
   const run = repo.check();
   assert.equal(run.code, 1);
-  assert.deepEqual(idsOf(run.lines('FAIL')), ['node-ts.mutate-script', 'waiver:node-ts.mutate-script']);
+  assert.deepEqual(idsOf(run.lines('FAIL')), ['node-ts.tsconfig-base', 'waiver:node-ts.tsconfig-base']);
 });
 
 test('detected: a bare repo is audited without naming modules, as a report by severity', (t) => {
@@ -135,4 +137,30 @@ test('detected: a bare repo is audited without naming modules, as a report by se
   const report = checkDir(box.dir, '--report').output;
   assert.match(report, /^## Critical [^]*core\.hook-pre-commit-gitleaks[^]*^## Required [^]*^## Recommended [^]*^\| Policy \| codex \| Backstop \|$/m);
   assert.doesNotMatch(report, /undefined/);
+});
+
+const area = (tier: string, ...paths: string[]) => ({ default: 'standard', areas: { pay: { tier, paths } } });
+
+test('risk: a critical area needs its mutation tooling at 100; a low one needs none', (t) => {
+  const repo = new Repo(t, 'node-ts,rust').stubSkills();
+  repo.write('src/pay/a.ts', '');
+  repo.setBaseline({ risk: area('critical', 'src/pay/**') });
+  assert.equal(repo.check().code, 0);
+  repo.replace('stryker.config.mjs', 'break: 100', 'break: 99');
+  assert.deepEqual(idsOf(repo.check().lines('FAIL')), ['node-ts.stryker']);
+  repo.remove('stryker.config.mjs');
+  repo.remove('scripts/rs-mutate.sh');
+  assert.deepEqual(idsOf(repo.check().lines('FAIL')), ['node-ts.stryker', 'rust.mutate-script']);
+  repo.setBaseline({ risk: area('low', 'src/pay/**') });
+  const low = repo.check();
+  assert.equal(low.code, 0, low.output);
+  assert.match(low.output, /SKIP node-ts\.stryker: not applicable: no critical area/);
+});
+
+test('risk: an area whose code moved fails, and so does no map', (t) => {
+  const repo = new Repo(t, 'rust').stubSkills();
+  repo.setBaseline({ risk: area('critical', 'src/pay/**') });
+  assert.match(repo.check().lines('FAIL').join(), /^FAIL core\.risk-map: area "pay": src\/pay\/\*\* matches no file/);
+  repo.setBaseline({ risk: undefined });
+  assert.deepEqual(idsOf(repo.check().lines('FAIL')), ['core.risk-map']);
 });

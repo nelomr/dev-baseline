@@ -205,6 +205,7 @@ test('writes .baseline.json with the version, modules, tasks and slots; one comm
       modules: ['core', 'node-ts'],
       tasks: { leaks: 'leaks.sh', check: 'vp check', mutate: 'pnpm mutate {area}' },
       slots: { 'hooks.pre-commit': '.githooks/pre-commit' },
+      risk: { default: 'standard', areas: {} },
     }),
   );
 });

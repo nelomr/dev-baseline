@@ -46,6 +46,8 @@ critical first, grouped by file. For each rule, the fix follows from its kind:
 - `task`: propose the command this repository already uses for that task, for the human to add to `tasks` in
   `.baseline.json`. The same goes for a guard script or a hook the repository has in another form: its own command
   (`tasks`) or path (`slots`) replaces the baseline's, if it does the same job.
+- `core.risk-map`: propose the areas that hold calculation or security code as `critical`, with their paths, for the
+  human to add to `risk` in `.baseline.json`.
 - `limit`: tighten the value to the baseline's; a stricter one already passes.
 - `max-lines`: move detail to an indexed doc and leave a one-line pointer.
 
@@ -59,8 +61,8 @@ with `review_by` at most 6 months after `date`.
 
 Apply the tasks through the usual flow of `docs/process/orchestration.md`, then re-run the check until
 it reports no failures. `.baseline.json` is the human's file (agents are denied editing it): give them
-its content to paste, with the dev-baseline `version`, the modules used, its `tasks` and `slots`,
-and the agreed waivers. Report
+its content to paste, with the dev-baseline `version`, the modules used, its `tasks`, `slots`
+and `risk`, and the agreed waivers. Report
 the check output before and after.
 
 Never weaken a gate to pass a check, never edit the dev-baseline from here, and never delete or

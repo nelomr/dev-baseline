@@ -42,22 +42,33 @@ it can. Past decisions, the human's included, are not frozen: when the check fin
 is as secure and maintainable, the orchestrator switches to it and records why in
 `progress/decisions.md` (human decision 2026-12-20).
 
+## Risk tiers
+
+Each area of `risk` in `.baseline.json` has a tier; code outside every area has the default one. Only the human
+changes the map. A task that touches several areas takes the strictest tier.
+
+| Tier       | TDD                                           | Mutation                                                               | Review | Model tier |
+| ---------- | --------------------------------------------- | ---------------------------------------------------------------------- | ------ | ---------- |
+| `critical` | Red first, tests and code by different agents | 100 % on the code changed in each task, and on the area at group close | deep   | deep       |
+| `standard` | Red first                                     | Reported, at group close                                               | normal | standard   |
+| `low`      | A guard test after, when there is behavior    | None                                                                   | light  | light      |
+
 ## Model and effort per task
 
 Every delegation sets a model tier and an effort from this table; the choice is recorded in
 `progress/group-N.md`. The tier says how much reasoning the task needs, and the agent's own instructions name the
 model of each tier. An agent that cannot choose a model per task ignores the tier.
 
-| Task                                                                    | Tier     | Effort |
-| ----------------------------------------------------------------------- | -------- | ------ |
-| Explore or search (read-only)                                           | standard | medium |
-| Proposal, specs, design                                                 | deep     | high   |
-| Docs, config, CI, tooling (single writer)                               | standard | medium |
-| Mechanical edits (renames, formatting)                                  | light    | low    |
-| Tests-only writer                                                       | standard | high   |
-| Code-only writer                                                        | standard | medium |
-| Tests or code in security or calculation areas (vault, signatures, ACL) | deep     | high   |
-| Verify and group review                                                 | deep     | high   |
+| Task                                      | Tier     | Effort |
+| ----------------------------------------- | -------- | ------ |
+| Explore or search (read-only)             | standard | medium |
+| Proposal, specs, design                   | deep     | high   |
+| Docs, config, CI, tooling (single writer) | standard | medium |
+| Mechanical edits (renames, formatting)    | light    | low    |
+| Tests-only writer                         | standard | high   |
+| Code-only writer                          | standard | medium |
+| Tests or code in a critical area          | deep     | high   |
+| Verify and group review                   | deep     | high   |
 
 Escalation: a task that fails verification twice re-runs one step higher (medium to high, standard to deep).
 
@@ -120,8 +131,7 @@ Human decision 2026-12-14.
 
 ### Mutation runs
 
-- **What**: the areas AGENTS.md ("TDD and mutation testing") makes mandatory (calculation and security code); tasks.md
-  marks them. Never for UI, thin adapters, table-generated output or tasks without TDD.
+- **What**: the critical areas of the risk map; tasks.md marks the tasks that touch them. Never for UI, thin adapters, table-generated output or tasks without TDD.
 - **When**: once per marked task, after green and refactor, before the task is ticked. Scoped to what
   the task changed (the per-area or in-diff form of the mutation commands in AGENTS.md); a full-package
   run only at the group close if several tasks touched the same area.

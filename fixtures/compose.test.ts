@@ -71,7 +71,7 @@ test('legacy: a .baseline.json with profiles and ci is read', (t) => {
   const repo = new Repo(t, 'node-ts,ci').stubSkills();
   repo.write('.baseline.json', JSON.stringify({ version: '0.1.0', profiles: ['core', 'node-ts', 'ci'] }));
   const run = repo.check();
-  assert.deepEqual(idsOf(run.lines('FAIL')), ['core.task-check', 'core.task-test', 'core.task-leaks', 'core.task-suppressions']);
+  assert.deepEqual(idsOf(run.lines('FAIL')), ['core.risk-map', 'core.task-check', 'core.task-test', 'core.task-leaks', 'core.task-suppressions']);
   assert.ok(idsOf(run.lines('PASS')).includes('knope.config'));
 });
 
