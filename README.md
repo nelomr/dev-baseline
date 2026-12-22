@@ -144,7 +144,7 @@ An excerpt from a repository with a 500-line limit, a loosened parameter limit a
 PASS node-ts.lint-limits.max-lines
 FAIL node-ts.lint-limits.max-params: vite.config.ts has 7, max 5 (why: Size and complexity limits are never weakened.)
 WAIVED node-ts.stryker: no mutation testing until the first release
-53 passed, 1 failed, 1 waived, 1 skipped (baseline 0.8.1, target baseline 0.8.1)
+53 passed, 1 failed, 1 waived, 1 skipped (baseline 0.9.0, target baseline 0.9.0)
 ```
 
 | Result   | Meaning                                                              | Exit code |
@@ -185,6 +185,10 @@ it from the chosen modules, and the rules name tasks, never tools.
 A project that declares its own command for `leaks`, `suppressions` or `commit-message` does not need the
 baseline's script: that check reports `SKIP` and names the command. While the baseline's command is declared, the
 script must match. `check` never runs these commands.
+
+`e2e` is an optional name for end-to-end tests: declare it if the project has them, and `upgrade` adds it to the commands
+in `AGENTS.md`. The baseline installs no tool for it. Add the folder of those tests to `CODEOWNERS`, so that a change to
+one needs your review.
 
 ## Risk map
 
@@ -239,6 +243,8 @@ before 0.8 has no lock and is treated the same way, so its outdated files are in
 
 A waiver that names a removed or renamed check fails.
 
+- **0.9**: rules for bug fixes, flaky tests, property tests and end-to-end tests. Run `upgrade`, then
+  `openspec preset update` for the rule on limits in specs.
 - **0.8.1**: more destructive git spellings ask first, and with two ecosystems a changed file that no CI job claims runs
   them all. Run `upgrade`.
 - **0.8**: run `upgrade`; it writes the lock.

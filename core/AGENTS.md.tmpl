@@ -85,6 +85,8 @@ Tasks of `.baseline.json`, one command per ecosystem; `{...}` is an argument.
 - One scenario at a time, one test per GIVEN/WHEN/THEN scenario, named after it. Never write code and
   tests together; never tick a task whose red run was not observed.
 - In-memory fakes for ports, fake clock, no network in default tests. Tests pass in any order.
+- A bug fix starts with a failing test that reproduces it. A flaky test is a bug: find the cause, with no fixed waits
+  and no running it again until it passes. Property and end-to-end tests: `docs/process/orchestration.md`.
 - The **risk map** (`risk` in `.baseline.json`) gives each area a tier; code outside every area has the default one,
   and where areas overlap the strictest wins. It decides TDD, mutation, review and model (`docs/process/orchestration.md`,
   "Risk tiers"). Calculation code (amounts, budgets, limits) and security code (secrets, signature verification,

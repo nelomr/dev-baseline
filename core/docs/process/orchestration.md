@@ -129,6 +129,30 @@ Human decision 2026-12-14.
 4. The orchestrator re-checks the test hash, runs the gates and, where AGENTS.md ("TDD and mutation testing") requires it,
    the mutation run.
 
+### Property tests
+
+In a critical area, the scenarios are joined by properties: what is true for any input, with the inputs generated.
+Usual ones are a round trip (what is saved is read back), a limit (a total is never negative), idempotence (the same
+webhook twice counts once) and agreement with a slower version known to be right.
+
+- Write at least two that a trivial implementation cannot meet together: a total that is always zero is never negative.
+- The agent proposes them and the human confirms that they hold. The library is the human's choice when the project has
+  none.
+- A failing input that was generated becomes a scenario test too.
+
+### End-to-end tests
+
+For a project that declares the `e2e` task: one command, on local services with their own data, that gives the same
+result each time.
+
+- The human approves the list of journeys and the expected result of each one before any is written. Start with those
+  whose failure could not wait until the morning, and add the ways they go wrong.
+- A journey uses the application as a person does: controls by their label, and a wait for what appears, never for a
+  time. Each one creates the data it needs.
+- Break the feature on purpose once to see the new journey fail.
+- An approved journey is never changed to make it pass. When it fails, fix the code, or ask the human whether the
+  journey is wrong.
+
 ### Mutation runs
 
 - **What**: the critical areas of the risk map; tasks.md marks the tasks that touch them. Never for UI, thin adapters, table-generated output or tasks without TDD.

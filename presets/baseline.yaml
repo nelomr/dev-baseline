@@ -17,6 +17,7 @@ rules:
   specs:
     - Use Given/When/Then scenarios and RFC 2119 keywords.
     - One scenario per observable behavior; no implementation details.
+    - A scenario that depends on a limit gives the input and output at the limit and on both sides of it.
   design:
     - Respect the project's dependency rule (AGENTS.md, "Architecture") and say where each new module lives.
     - Name the pattern used for each new structure and list the architecture docs read.
