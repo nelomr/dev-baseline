@@ -45,6 +45,11 @@ export type LimitCheck = CheckBase & {
   extract: string;
 } & ({ max: number } | { min: number });
 
+// Runs the pinned OpenSpec CLI, so it is skipped unless the caller allows running commands.
+export interface OpenspecDriftCheck extends CheckBase {
+  kind: 'openspec-drift';
+}
+
 export type Check =
   | FileExistsCheck
   | FileEqualsCheck
@@ -52,7 +57,8 @@ export type Check =
   | TextIncludesCheck
   | MaxLinesCheck
   | AbsentCheck
-  | LimitCheck;
+  | LimitCheck
+  | OpenspecDriftCheck;
 
 export interface FileEntry {
   src: string;
@@ -70,6 +76,8 @@ export interface Profile {
 
 export interface Manifest {
   version: string;
+  // The exact OpenSpec CLI version, and the repository that holds `presets/` and `schemas/`.
+  openspec: { version: string; presets: string };
   placeholders: string[];
   profiles: Record<string, Profile>;
 }

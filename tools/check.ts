@@ -1,4 +1,4 @@
-// CLI: node tools/check.ts <target-dir> [--profiles <p1,p2,...>]
+// CLI: node tools/check.ts <target-dir> [--profiles <p1,p2,...>] [--run]
 // Assembly only: argument parsing, filesystem reads and printing. Logic lives in tools/lib.
 
 import { readFileSync } from 'node:fs';
@@ -6,17 +6,18 @@ import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import type { Manifest } from './lib/manifest.ts';
 import { resolveProfiles } from './lib/profiles.ts';
+import { runOpenspec } from './run-openspec.ts';
 import { runChecks } from './lib/run-checks.ts';
 import { applyWaivers } from './lib/waivers.ts';
 
 const root = resolve(import.meta.dirname, '..');
 const { values: flags, positionals } = parseArgs({
   allowPositionals: true,
-  options: { profiles: { type: 'string' } },
+  options: { profiles: { type: 'string' }, run: { type: 'boolean' } },
 });
 const targetArg = positionals[0];
 if (targetArg === undefined) {
-  console.error('usage: node tools/check.ts <target-dir> [--profiles <p1,p2,...>]');
+  console.error('usage: node tools/check.ts <target-dir> [--profiles <p1,p2,...>] [--run]');
   process.exit(2);
 }
 const target = resolve(targetArg);
@@ -31,8 +32,10 @@ const profiles = resolveProfiles(manifest, ['core', ...requested.filter((p) => p
 const read = (path: string): string | undefined => readText(join(target, path));
 const readSource = (path: string): string => readFileSync(join(root, path), 'utf8');
 const checks = profiles.flatMap((name) => manifest.profiles[name]?.checks ?? []);
+// The pinned CLI from npm, never the target's own binary: checking a repo must not run its code.
+const dryRun = (): string => runOpenspec(manifest.openspec.version, ['update', target, '--dry-run', '--json']).stdout;
 const outcomes = applyWaivers({
-  results: runChecks(checks, read, readSource),
+  results: runChecks(checks, read, readSource, flags.run ? dryRun : undefined),
   waivers: targetBaseline?.waivers,
   knownIds: Object.values(manifest.profiles).flatMap((p) => p.checks.map((c) => c.id)),
   today: localDate(new Date()),

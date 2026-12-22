@@ -1,6 +1,7 @@
 // Evaluates manifest checks against a target repo and its baseline sources.
 
 import type { Check, LimitCheck } from './manifest.ts';
+import { driftOf } from './openspec-drift.ts';
 
 export interface CheckResult {
   id: string;
@@ -11,6 +12,7 @@ export interface CheckResult {
 
 type Read = (path: string) => string | undefined;
 type ReadSource = (path: string) => string;
+type DryRun = () => string;
 type Verdict = { ok: boolean; detail: string };
 
 const pass: Verdict = { ok: true, detail: '' };
@@ -20,17 +22,25 @@ export function runChecks(
   checks: readonly Check[],
   read: Read,
   readSource: ReadSource,
+  dryRun?: DryRun,
 ): CheckResult[] {
   return checks.map((check) => {
     const probe = check.applies?.exists;
     if (probe !== undefined && read(probe) === undefined) {
       return { id: check.id, ok: true, detail: `not applicable: no ${probe}`, skipped: true };
     }
+    if (check.kind === 'openspec-drift') return { id: check.id, ...drift(check.path, read, dryRun) };
     return { id: check.id, ...evaluate(check, read, readSource) };
   });
 }
 
-function evaluate(check: Check, read: Read, readSource: ReadSource): Verdict {
+function drift(path: string, read: Read, dryRun?: DryRun): Omit<CheckResult, 'id'> {
+  if (read(path) === undefined) return fail(`${path} is missing`);
+  if (dryRun === undefined) return { ok: true, detail: 'runs OpenSpec: needs --run', skipped: true };
+  return driftOf(dryRun());
+}
+
+function evaluate(check: Exclude<Check, { kind: 'openspec-drift' }>, read: Read, readSource: ReadSource): Verdict {
   const content = read(check.path);
   if (check.kind === 'absent') return content === undefined ? pass : fail(`${check.path} exists`);
   if (content === undefined) return fail(`${check.path} is missing`);

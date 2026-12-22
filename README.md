@@ -16,7 +16,7 @@
 ![Conventional Commits](https://img.shields.io/badge/Conventional%20Commits-1.0.0-fe5196?style=flat-square)
 ![Last commit](https://img.shields.io/github/last-commit/nelomr/dev-baseline?style=flat-square)
 
-[What it solves](#what-it-solves) | [Quick start](#quick-start) | [Profiles](#profiles) | [Checking a repo](#checking-a-repo) | [Waivers](#waivers) | [How it works](#how-it-works) | [Development](#development) | [Status](#status) | [Licence](#licence)
+[What it solves](#what-it-solves) | [Quick start](#quick-start) | [Profiles](#profiles) | [Checking a repo](#checking-a-repo) | [OpenSpec](#openspec) | [Waivers](#waivers) | [How it works](#how-it-works) | [Development](#development) | [Status](#status) | [Licence](#licence)
 
 </div>
 
@@ -37,8 +37,8 @@ enforces. dev-baseline keeps the rules in one place, as files and as determinist
   are denied editing their own permissions, hooks and approved exceptions.
 - **Exceptions on the record.** A rule a project cannot meet gets a waiver with a reason and an expiry date,
   not a silent skip.
-- **Spec-driven development.** [OpenSpec](https://github.com/Fission-AI/OpenSpec) skills, a `lite` schema for
-  changes without new behaviour, and a written delegation process.
+- **Spec-driven development.** [OpenSpec](https://github.com/Fission-AI/OpenSpec) with a shared policy, a
+  `lite` flow for changes without new behaviour, and a written delegation process.
 - **Secrets stay out.** Gitleaks runs before each commit, before each push and in CI.
 
 ## Quick start
@@ -56,7 +56,13 @@ Start a new repository:
 node tools/init.ts ../my-app --name my-app --profiles node-ts,ci --context "What the project is"
 ```
 
-Or check one you already have:
+Then install its OpenSpec skills, for the agents you use:
+
+```bash
+node tools/skills.ts ../my-app --agents claude,codex,antigravity
+```
+
+Or check a repository you already have:
 
 ```bash
 node tools/check.ts ../my-app --profiles node-ts,ci
@@ -86,8 +92,8 @@ Afterwards, fill in the `TODO(human)` markers it leaves: they are decisions only
 | `CLAUDE.md`                         | The working agreement agents read first; project sections are left to fill |
 | `.claude/settings.json`             | Permissions and the post-edit hook, merged from the chosen profiles        |
 | `.claude/hooks/quality-gate.sh`     | Lints each file an agent edits and returns the findings to it              |
-| `.agents/skills/`                   | OpenSpec skills, linked from `.claude/skills/`                             |
-| `openspec/`                         | OpenSpec config, the `lite` schema and the main specs folder               |
+| `.agents/skills/`                   | OpenSpec skills, once `tools/skills.ts` installs them                      |
+| `openspec/`                         | OpenSpec config, linked to the shared presets, and the main specs folder   |
 | `docs/process/`                     | How work is delegated, and the standing working rules                      |
 | `scripts/`                          | Leak scan and lint-suppression guard                                       |
 | `.vite-hooks/`                      | `pre-commit`, `commit-msg` and `pre-push` hooks                            |
@@ -104,15 +110,33 @@ An excerpt from a repository with a 500-line limit, a loosened parameter limit a
 PASS node-ts.lint-limits.max-lines
 FAIL node-ts.lint-limits.max-params: vite.config.ts has 7, max 5 (why: Size and complexity limits are never weakened.)
 WAIVED ci.knope: releases use changesets
-53 passed, 1 failed, 2 waived, 0 skipped (baseline 0.2.0, target baseline 0.2.0)
+53 passed, 1 failed, 2 waived, 1 skipped (baseline 0.3.0, target baseline 0.3.0)
 ```
 
 | Result   | Meaning                                                              | Exit code |
 | -------- | -------------------------------------------------------------------- | --------- |
 | `PASS`   | The rule is met, or the repository is stricter                       | 0         |
-| `SKIP`   | The rule does not apply, such as a Node rule without `package.json`  | 0         |
+| `SKIP`   | The rule does not apply, or needs `--run`                            | 0         |
 | `WAIVED` | The rule fails and a human accepted it for a limited time            | 0         |
 | `FAIL`   | The rule is not met, with what is missing and why it exists          | 1         |
+
+Add `--run` to also compare the OpenSpec skills with what the pinned OpenSpec version would write. It
+downloads that version with `npx` and does a dry run; it never runs code from the target.
+
+## OpenSpec
+
+The baseline does not copy OpenSpec's skills: OpenSpec owns them, and `tools/skills.ts` installs them with a
+pinned version, the same on every machine. The shared policy lives in [`presets/`](presets) and
+[`schemas/`](schemas), and each repository links it at a commit from its `openspec/config.yaml`:
+
+| Preset          | For                                                                          |
+| --------------- | ---------------------------------------------------------------------------- |
+| `baseline`      | The default: proposal, specs, design and tasks                               |
+| `baseline-lite` | Changes without new behaviour: `openspec new change <name> --preset baseline-lite` |
+
+A project adds its own `context`, `rules` and `operations` in the same file, never in a `SKILL.md`.
+`openspec preset update` moves the link to the latest policy and shows what changed. OpenSpec downloads the
+presets from GitHub the first time a machine uses each commit, and stops if it cannot.
 
 ## Waivers
 
@@ -159,6 +183,7 @@ flowchart LR
 | `max-lines`     | The file has at most that many lines                                     |
 | `limit`         | The first number matched by `extract` is within `max` or `min`           |
 | `absent`        | The file does not exist                                                  |
+| `openspec-drift` | OpenSpec has nothing to change in its skills (only with `--run`)        |
 
 Every check says `why` it exists. Any of them can add `applies: { "exists": "<file>" }` to run only where that
 file is present.
@@ -169,8 +194,9 @@ file is present.
 baseline.json      the manifest
 core/              files every repository gets; paths mirror the target
 profiles/          the same, per profile
-tools/             init and check; pure logic in tools/lib, unit tests in tools/tests
-fixtures/          end-to-end tests that run both tools on throwaway repositories
+presets/, schemas/ the shared OpenSpec policy, linked by commit; OpenSpec needs them at the root
+tools/             init, check and skills; pure logic in tools/lib, unit tests in tools/tests
+fixtures/          end-to-end tests that run the tools on throwaway repositories
 ```
 
 ## Development
@@ -178,6 +204,15 @@ fixtures/          end-to-end tests that run both tools on throwaway repositorie
 ```bash
 node --test tools/tests/ fixtures/
 ```
+
+The tests that install the real OpenSpec skills need the network and run apart:
+
+```bash
+npm run test:skills
+```
+
+`init` links the presets at their last commit on `origin/main`, so it refuses to run while `presets/` or
+`schemas/` have unpublished changes. `--presets <dir>` links a local folder instead.
 
 A change to a file under `core/` or `profiles/` updates its entry and checks in `baseline.json` in the same
 change. [CLAUDE.md](CLAUDE.md) holds the rules for working on this repository.
@@ -191,6 +226,7 @@ once `main` is green, CI tags that commit as `v<version>` and publishes the GitH
 | ------------------------------------------------- | --------- |
 | `init` and `check` for Node and Rust repositories | Available |
 | Directional limits, applicability and waivers     | Available |
+| OpenSpec skills for Claude, Codex and Antigravity | Available |
 | Claude Code configuration                         | Available |
 | Codex and Antigravity, from a single `AGENTS.md`  | Planned   |
 | Core without Node tooling                         | Planned   |
@@ -198,5 +234,5 @@ once `main` is green, CI tags that commit as `v<version>` and publishes the GitH
 
 ## Licence
 
-[MIT](LICENSE) © 2026 nelomr. The bundled OpenSpec and Impeccable skills keep their own licences: see
+[MIT](LICENSE) © 2026 nelomr. Third-party material keeps its own licence: see
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

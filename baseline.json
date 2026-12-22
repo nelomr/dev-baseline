@@ -1,65 +1,20 @@
 {
-  "version": "0.2.0",
+  "version": "0.3.0",
+  "openspec": {
+    "version": "2.4.2",
+    "presets": "https://github.com/nelomr/dev-baseline"
+  },
   "placeholders": [
     "PROJECT_NAME",
     "PROJECT_CONTEXT",
     "GATES",
-    "COMMANDS"
+    "COMMANDS",
+    "PRESETS_SOURCE"
   ],
   "profiles": {
     "core": {
       "requires": [],
       "files": [
-        {
-          "src": "core/.agents/skills/.openspec-target",
-          "dest": ".agents/skills/.openspec-target",
-          "mode": "copy"
-        },
-        {
-          "src": "core/.agents/skills/openspec-apply-change/SKILL.md",
-          "dest": ".agents/skills/openspec-apply-change/SKILL.md",
-          "mode": "copy"
-        },
-        {
-          "src": "core/.agents/skills/openspec-archive-change/SKILL.md",
-          "dest": ".agents/skills/openspec-archive-change/SKILL.md",
-          "mode": "copy"
-        },
-        {
-          "src": "core/.agents/skills/openspec-explore/SKILL.md",
-          "dest": ".agents/skills/openspec-explore/SKILL.md",
-          "mode": "copy"
-        },
-        {
-          "src": "core/.agents/skills/openspec-propose/SKILL.md",
-          "dest": ".agents/skills/openspec-propose/SKILL.md",
-          "mode": "copy"
-        },
-        {
-          "src": "core/.agents/skills/openspec-sync-specs/SKILL.md",
-          "dest": ".agents/skills/openspec-sync-specs/SKILL.md",
-          "mode": "copy"
-        },
-        {
-          "src": "core/.agents/skills/openspec-verify-change/SKILL.md",
-          "dest": ".agents/skills/openspec-verify-change/SKILL.md",
-          "mode": "copy"
-        },
-        {
-          "src": "core/.agents/skills/openspec/SKILL.md",
-          "dest": ".agents/skills/openspec/SKILL.md",
-          "mode": "copy"
-        },
-        {
-          "src": "core/.agents/skills/openspec/references/answers.md",
-          "dest": ".agents/skills/openspec/references/answers.md",
-          "mode": "copy"
-        },
-        {
-          "src": "core/.agents/skills/openspec/references/where-things-stand.md",
-          "dest": ".agents/skills/openspec/references/where-things-stand.md",
-          "mode": "copy"
-        },
         {
           "src": "core/.claude/hooks/quality-gate.sh",
           "dest": ".claude/hooks/quality-gate.sh",
@@ -124,21 +79,6 @@
           "src": "core/openspec/config.yaml.tmpl",
           "dest": "openspec/config.yaml",
           "mode": "template"
-        },
-        {
-          "src": "core/openspec/schemas/lite/schema.yaml",
-          "dest": "openspec/schemas/lite/schema.yaml",
-          "mode": "copy"
-        },
-        {
-          "src": "core/openspec/schemas/lite/templates/proposal.md",
-          "dest": "openspec/schemas/lite/templates/proposal.md",
-          "mode": "copy"
-        },
-        {
-          "src": "core/openspec/schemas/lite/templates/tasks.md",
-          "dest": "openspec/schemas/lite/templates/tasks.md",
-          "mode": "copy"
         },
         {
           "src": "core/openspec/specs/.gitkeep",
@@ -332,52 +272,45 @@
         },
         {
           "id": "core.skill-openspec",
-          "kind": "file-equals",
+          "kind": "file-exists",
           "path": ".agents/skills/openspec/SKILL.md",
-          "src": "core/.agents/skills/openspec/SKILL.md",
-          "why": "OpenSpec entry skill must match the baseline."
+          "why": "OpenSpec installs this skill: node tools/skills.ts <dir>."
         },
         {
           "id": "core.skill-explore",
-          "kind": "file-equals",
+          "kind": "file-exists",
           "path": ".agents/skills/openspec-explore/SKILL.md",
-          "src": "core/.agents/skills/openspec-explore/SKILL.md",
-          "why": "OpenSpec explore skill must match the baseline."
+          "why": "OpenSpec installs this skill: node tools/skills.ts <dir>."
         },
         {
           "id": "core.skill-propose",
-          "kind": "file-equals",
+          "kind": "file-exists",
           "path": ".agents/skills/openspec-propose/SKILL.md",
-          "src": "core/.agents/skills/openspec-propose/SKILL.md",
-          "why": "OpenSpec propose skill must match the baseline."
+          "why": "OpenSpec installs this skill: node tools/skills.ts <dir>."
         },
         {
           "id": "core.skill-apply",
-          "kind": "file-equals",
+          "kind": "file-exists",
           "path": ".agents/skills/openspec-apply-change/SKILL.md",
-          "src": "core/.agents/skills/openspec-apply-change/SKILL.md",
-          "why": "OpenSpec apply skill must match the baseline."
+          "why": "OpenSpec installs this skill: node tools/skills.ts <dir>."
         },
         {
           "id": "core.skill-verify",
-          "kind": "file-equals",
+          "kind": "file-exists",
           "path": ".agents/skills/openspec-verify-change/SKILL.md",
-          "src": "core/.agents/skills/openspec-verify-change/SKILL.md",
-          "why": "OpenSpec verify skill must match the baseline."
+          "why": "OpenSpec installs this skill: node tools/skills.ts <dir>."
         },
         {
           "id": "core.skill-sync",
-          "kind": "file-equals",
+          "kind": "file-exists",
           "path": ".agents/skills/openspec-sync-specs/SKILL.md",
-          "src": "core/.agents/skills/openspec-sync-specs/SKILL.md",
-          "why": "OpenSpec sync skill must match the baseline."
+          "why": "OpenSpec installs this skill: node tools/skills.ts <dir>."
         },
         {
           "id": "core.skill-archive",
-          "kind": "file-equals",
+          "kind": "file-exists",
           "path": ".agents/skills/openspec-archive-change/SKILL.md",
-          "src": "core/.agents/skills/openspec-archive-change/SKILL.md",
-          "why": "OpenSpec archive skill must match the baseline."
+          "why": "OpenSpec installs this skill: node tools/skills.ts <dir>."
         },
         {
           "id": "core.skill-link-openspec",
@@ -386,22 +319,21 @@
           "why": "Claude Code loads skills through .claude/skills (symlinks to .agents/skills)."
         },
         {
-          "id": "core.schema-lite",
-          "kind": "file-equals",
-          "path": "openspec/schemas/lite/schema.yaml",
-          "src": "core/openspec/schemas/lite/schema.yaml",
-          "why": "The lite schema is the baseline's policy for no-behavior changes."
-        },
-        {
           "id": "core.openspec-config",
           "kind": "text-includes",
           "path": "openspec/config.yaml",
           "values": [
-            "schema: spec-driven",
-            "--schema lite",
-            "rules:"
+            "presets:",
+            "use: [baseline, baseline-lite]",
+            "skillsScope: project"
           ],
-          "why": "OpenSpec defaults to spec-driven with the lite policy and rules."
+          "why": "The OpenSpec policy comes from the shared presets, and the skills are committed with the repo."
+        },
+        {
+          "id": "core.openspec-drift",
+          "kind": "openspec-drift",
+          "path": "openspec/config.yaml",
+          "why": "OpenSpec owns its skills: project rules go in openspec/config.yaml, never in SKILL.md."
         },
         {
           "id": "core.hook-pre-commit-gitleaks",

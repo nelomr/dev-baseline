@@ -7,12 +7,12 @@ const RUST = 'rust';
 const CI = 'node-ts,ci';
 
 for (const [name, profiles, skipped] of [
-  ['node-ts-min', NODE, []],
-  ['rust-min', RUST, ['core.gitignore-node']],
-  ['polyglot', 'node-ts,rust,ci,frontend', []],
+  ['node-ts-min', NODE, ['core.openspec-drift']],
+  ['rust-min', RUST, ['core.openspec-drift', 'core.gitignore-node']],
+  ['polyglot', 'node-ts,rust,ci,frontend', ['core.openspec-drift']],
 ] as const) {
   test(`${name}: a repo written by init passes every check`, (t) => {
-    const run = new Repo(t, profiles).check();
+    const run = new Repo(t, profiles).stubSkills().check();
     assert.equal(run.code, 0, run.output);
     assert.deepEqual(run.lines('FAIL'), []);
     assert.deepEqual(idsOf(run.lines('SKIP')), skipped);
@@ -20,7 +20,7 @@ for (const [name, profiles, skipped] of [
 }
 
 test('stricter: tighter limits pass without a waiver', (t) => {
-  const repo = new Repo(t, 'node-ts,rust');
+  const repo = new Repo(t, 'node-ts,rust').stubSkills();
   repo.replace('vite.config.ts', '{ max: 600,', '{ max: 500,');
   repo.replace('vite.config.ts', 'complexity: ["error", 8]', 'complexity: ["error", 6]');
   repo.replace('clippy.toml', 'too-many-lines-threshold = 60', 'too-many-lines-threshold = 40');
@@ -48,12 +48,15 @@ const loosened: [id: string, path: string, from: string, to: string][] = [
   ['core.gitignore-node', '.gitignore', 'node_modules', 'elsewhere'],
   ['core.settings-deny-edit', '.claude/settings.json', '"Edit(/.baseline.json)"', '"Edit(/other.json)"'],
   ['core.gitleaks-config', '.gitleaks.toml', 'useDefault = true', 'useDefault = false'],
+  ['core.openspec-config', 'openspec/config.yaml', 'skillsScope: project', 'skillsScope: global'],
+  ['core.openspec-config', 'openspec/config.yaml', '[baseline, baseline-lite]', '[baseline]'],
+  ['core.skill-baseline-adopt', '.claude/skills/baseline-adopt/SKILL.md', 'Never weaken a gate', 'Weaken a gate'],
   ['core.hook-commit-msg', '.vite-hooks/commit-msg', 'commitlint', 'true'],
 ];
 
 for (const [id, path, from, to] of loosened) {
   test(`seeded failure: ${id}`, (t) => {
-    const repo = new Repo(t, 'node-ts,rust');
+    const repo = new Repo(t, 'node-ts,rust').stubSkills();
     repo.replace(path, from, to);
     const run = repo.check();
     assert.equal(run.code, 1);
@@ -62,9 +65,24 @@ for (const [id, path, from, to] of loosened) {
 }
 
 test('seeded failure: a missing file fails its own check', (t) => {
-  const repo = new Repo(t, CI);
+  const repo = new Repo(t, CI).stubSkills();
   repo.remove('scripts/mutate.ts');
   assert.deepEqual(idsOf(repo.check().lines('FAIL')), ['node-ts.mutate-script']);
+});
+
+test('no-skills: a repo where OpenSpec installed nothing fails for each skill', (t) => {
+  const run = new Repo(t, NODE).check();
+  assert.equal(run.code, 1);
+  assert.deepEqual(idsOf(run.lines('FAIL')), [
+    'core.skill-openspec',
+    'core.skill-explore',
+    'core.skill-propose',
+    'core.skill-apply',
+    'core.skill-verify',
+    'core.skill-sync',
+    'core.skill-archive',
+    'core.skill-link-openspec',
+  ]);
 });
 
 function daysFromNow(days: number): string {
@@ -77,7 +95,7 @@ function daysFromNow(days: number): string {
 const waiver = { policy: 'node-ts.mutate-script', reason: 'no mutation runs here', owner: 'human' };
 
 test('waived: a valid waiver is printed with its reason and the check exits 0', (t) => {
-  const repo = new Repo(t, NODE);
+  const repo = new Repo(t, NODE).stubSkills();
   repo.remove('scripts/mutate.ts');
   repo.waive({ ...waiver, date: daysFromNow(-10), review_by: daysFromNow(100) });
   const run = repo.check();
@@ -86,7 +104,7 @@ test('waived: a valid waiver is printed with its reason and the check exits 0', 
 });
 
 test('waiver-expired: the check and its waiver both fail', (t) => {
-  const repo = new Repo(t, NODE);
+  const repo = new Repo(t, NODE).stubSkills();
   repo.remove('scripts/mutate.ts');
   repo.waive({ ...waiver, date: daysFromNow(-100), review_by: daysFromNow(-1) });
   const run = repo.check();

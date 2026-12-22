@@ -2,7 +2,7 @@
 
 ## OpenSpec
 
-`core/.agents/skills/openspec*` come from [OpenSpec](https://github.com/Fission-AI/OpenSpec), MIT:
+`schemas/lite/` adapts parts of the built-in schema of [OpenSpec](https://github.com/Fission-AI/OpenSpec), MIT:
 
 ```text
 MIT License

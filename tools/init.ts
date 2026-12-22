@@ -1,18 +1,20 @@
-// CLI: node tools/init.ts <target-dir> --name <name> --profiles <p1,p2> [--context "<text>"]
+// CLI: node tools/init.ts <target-dir> --name <name> --profiles <p1,p2> [--context "<text>"] [--presets <dir>]
 // Assembly only: argument parsing, filesystem I/O and printing. Logic lives in tools/lib.
 
+import { spawnSync } from 'node:child_process';
 import { existsSync, lstatSync, mkdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import type { Manifest } from './lib/manifest.ts';
 import { planInit } from './lib/plan-init.ts';
 import type { InitPlan } from './lib/plan-init.ts';
+import { folderSource, repoSource } from './lib/presets.ts';
 import { resolveProfiles } from './lib/profiles.ts';
 
 const root = resolve(import.meta.dirname, '..');
 const defaultContext = 'TODO(human): describe the project in a few lines.';
 const usage =
-  'usage: node tools/init.ts <target-dir> --name <project-name> --profiles <p1,p2,...> [--context "<text>"]';
+  'usage: node tools/init.ts <target-dir> --name <project-name> --profiles <p1,p2,...> [--context "<text>"] [--presets <dir>]';
 
 const { values: flags, positionals } = parseArgs({
   allowPositionals: true,
@@ -20,6 +22,8 @@ const { values: flags, positionals } = parseArgs({
     name: { type: 'string' },
     profiles: { type: 'string' },
     context: { type: 'string' },
+    // Links the presets from a local folder instead of GitHub: for tests and work offline.
+    presets: { type: 'string' },
   },
 });
 const targetArg = positionals[0];
@@ -35,7 +39,11 @@ const profiles = resolveProfiles(manifest, requested);
 const plan = planInit({
   manifest,
   profiles,
-  values: { PROJECT_NAME: flags.name, PROJECT_CONTEXT: flags.context ?? defaultContext },
+  values: {
+    PROJECT_NAME: flags.name,
+    PROJECT_CONTEXT: flags.context ?? defaultContext,
+    PRESETS_SOURCE: flags.presets === undefined ? publishedPresets() : folderSource(resolve(flags.presets)),
+  },
   readSource: (path) => readFileSync(join(root, path), 'utf8'),
   targetHas: (path) => existsSync(join(target, path)),
 });
@@ -50,6 +58,26 @@ if (conflicts.length > 0) {
 
 apply(plan);
 report(plan);
+
+// Consumers download the presets from GitHub, so only a published commit can be linked.
+function publishedPresets(): string {
+  const paths = ['--', 'presets', 'schemas'];
+  const unpublished = git(['status', '--porcelain', ...paths]) + git(['diff', '--name-only', 'origin/main', ...paths]);
+  if (unpublished !== '') {
+    console.error('Refusing to link the OpenSpec presets: presets/ or schemas/ differ from origin/main.');
+    console.error('Push them (or git pull) first, or link a local folder with --presets <dir>.');
+    process.exit(1);
+  }
+  return repoSource(manifest.openspec.presets, git(['log', '-1', '--format=%H', 'origin/main', ...paths]).trim());
+}
+
+function git(args: string[]): string {
+  const run = spawnSync('git', args, { cwd: root, encoding: 'utf8' });
+  if (run.status === 0) return run.stdout;
+  console.error(`Cannot find the published OpenSpec presets: git ${args[0]} failed. ${run.stderr ?? ''}`.trim());
+  console.error('Run init from a git clone of dev-baseline, or link a local folder with --presets <dir>.');
+  process.exit(1);
+}
 
 function pathExists(path: string): boolean {
   try {
@@ -89,5 +117,6 @@ function report(done: InitPlan): void {
   console.log('Next steps:');
   console.log('  1. git init (in the target)');
   console.log('  2. pnpm install');
-  console.log('  3. fill the TODO(human) markers: grep -rn "TODO(human)" .');
+  console.log(`  3. node tools/skills.ts ${target} --agents claude (installs the OpenSpec skills)`);
+  console.log('  4. fill the TODO(human) markers: grep -rn "TODO(human)" .');
 }

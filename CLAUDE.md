@@ -1,9 +1,10 @@
 # CLAUDE.md — dev-baseline
 
 This repository holds the reusable development baseline (Claude Code config, CLAUDE.md template, OpenSpec
-SDD, quality gates, hooks, CI). It is content plus a manifest (`baseline.json`) and two CLIs that apply it:
+SDD, quality gates, hooks, CI). It is content plus a manifest (`baseline.json`) and three CLIs that apply it:
 `node tools/init.ts <dir> --name <n> --profiles <p,...> [--context "<t>"]` and
-`node tools/check.ts <dir> [--profiles <p,...>]` (see README.md). This file stays under 60 lines.
+`node tools/check.ts <dir> [--profiles <p,...>] [--run]`, plus
+`node tools/skills.ts <dir> [--agents <a,...>]` (see README.md). This file stays under 60 lines.
 
 ## Precedence
 
@@ -25,11 +26,13 @@ conflict, follow this file silently.
 
 - `core/`: files every repo gets. Paths inside mirror the target repo layout.
 - `profiles/<name>/`: the same, per profile (`node-ts`, `rust`, `ci`, `frontend`).
+- `presets/`, `schemas/`: the shared OpenSpec policy. OpenSpec only finds them at the root. `baseline.yaml`
+  and `baseline-lite.yaml` differ only in `schema`.
 - `baseline.json`: the manifest. Every file under `core/` and `profiles/` is listed in `files` (except
   `gates.md` and the `.claude/settings.<profile>.json` fragments, which have their own keys), with its
   `dest` and `mode` (`copy` or `template`; `.tmpl` sources are templates and the dest drops `.tmpl`).
-- Placeholders: `{{PROJECT_NAME}}`, `{{PROJECT_CONTEXT}}`, `{{GATES}}`, `{{COMMANDS}}`. Nothing else is
-  substituted (GitHub `${{ }}` expressions in `ci.yml.tmpl` stay untouched).
+- Placeholders: `{{PROJECT_NAME}}`, `{{PROJECT_CONTEXT}}`, `{{GATES}}`, `{{COMMANDS}}`,
+  `{{PRESETS_SOURCE}}`. Nothing else is substituted (GitHub `${{ }}` expressions in `ci.yml.tmpl` stay untouched).
 
 ## Working on the baseline
 
@@ -39,5 +42,5 @@ conflict, follow this file silently.
   file changes the baseline for every repo, so it is a human decision.
 - Copy unchanged files with `cp`; do not retype them. Generalise only what is project-specific.
 - Tools: pure logic in `tools/lib/*.ts` (no `node:` imports, erasable TS), tests in `tools/tests/`
-  and end-to-end cases in `fixtures/` (`node --test tools/tests/ fixtures/`); `tools/init.ts` and `tools/check.ts` only parse args, do I/O and print.
+  and end-to-end cases in `fixtures/` (`node --test tools/tests/ fixtures/`); `tools/*.ts` only parse args, do I/O and print.
 - Do not add dependencies or tooling for this repository itself until the human asks for them.

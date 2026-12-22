@@ -4,8 +4,8 @@ description: Check this repository against the dev-baseline and bring it up to i
 ---
 
 The dev-baseline is a separate local checkout; ask the human for its path when you do not know
-it. It holds `baseline.json` (profiles, files, checks) and two tools: `tools/check.ts` reports which rules
-this repository fails, `tools/init.ts` starts new repositories.
+it. It holds `baseline.json` (profiles, files, checks) and three tools: `tools/check.ts` reports which rules
+this repository fails, `tools/skills.ts` installs the OpenSpec skills, `tools/init.ts` starts new repositories.
 
 ## 1. Diagnose
 
@@ -13,8 +13,10 @@ Run from this repository's root, with the profiles the repository uses (or none:
 `.baseline.json`, else `core`):
 
 ```bash
-node <dev-baseline>/tools/check.ts . --profiles <p1,p2>
+node <dev-baseline>/tools/check.ts . --profiles <p1,p2> --run
 ```
+
+`--run` lets it download the pinned OpenSpec and compare the skills; without it that check is skipped.
 
 Each `FAIL` line names the rule, what is missing and why the rule exists. The report is the input; do
 not judge the repository by any other standard.
@@ -22,11 +24,17 @@ not judge the repository by any other standard.
 ## 2. Plan the adoption as one change
 
 Adopting the baseline changes tooling, config and docs, not product behaviour, so it goes through
-OpenSpec with the `lite` schema (proposal and tasks). One task per failing rule, grouped by file. For
+OpenSpec with the `baseline-lite` preset (proposal and tasks; not linked yet: the `spec-driven` schema). One task per failing rule, grouped by file. For
 each rule, the fix follows from its kind:
 
 - `file-exists` / `file-equals` on a copy-mode file: copy the baseline file (`src` in `baseline.json`)
   as is. If this repository has its own version, show the diff and ask which to keep.
+- `core.openspec-config`: with the OpenSpec version of `baseline.json`, run `openspec preset add baseline
+  baseline-lite <openspec.presets>`, then set `skillsScope: project`. Keep in `openspec/config.yaml` only what is
+  specific to this project; the presets add the shared policy.
+- `core.skill-*` and `core.openspec-drift`: move any project text added to an OpenSpec `SKILL.md` to
+  `openspec/config.yaml` first, then ask the human to run
+  `node <dev-baseline>/tools/skills.ts . --agents <claude,codex,antigravity>`: it rewrites those skills.
 - `json-includes` on `.claude/settings.json`: add the missing entries; never remove existing ones.
 - `text-includes`: add the missing text where it belongs (a CLAUDE.md section, a CI step, a script).
 - `limit`: tighten the value to the baseline's; a stricter one already passes.

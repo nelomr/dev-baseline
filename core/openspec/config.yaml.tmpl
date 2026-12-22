@@ -1,37 +1,12 @@
+# The shared policy (context, rules, operations) comes from the dev-baseline presets. Rules of this project
+# go here, in `context`, `rules` and `operations`: OpenSpec adds them after the shared ones.
+# To move to the latest policy: openspec preset update
+presets:
+  - {{PRESETS_SOURCE}}
+    use: [baseline, baseline-lite]
+
 schema: spec-driven
+skillsScope: project
 
 context: |
-  Language: English. All artifacts are written in English; keep OpenSpec headings and SHALL/MUST keywords in English.
   {{PROJECT_CONTEXT}}
-  Working agreement: CLAUDE.md (SDD with OpenSpec only, strict TDD per scenario). Agents never commit or push.
-  Schema choice: default `spec-driven` (proposal, specs, design, tasks). Use `--schema lite` (proposal, tasks;
-  `skip_specs: true`) only when ALL hold: no new or changed behavior, no security logic, no calculation code,
-  no persistent or signed format. Typical lite: tooling, CI, lint config, scripts, docs, dependency bumps.
-  When in doubt, or when the human asks for it, use spec-driven. The proposal states which schema and why.
-
-rules:
-  proposal:
-    - Keep scope to one PR; state what is out of scope.
-    - Name the affected modules, crates and packages.
-  specs:
-    - Use Given/When/Then scenarios and RFC 2119 keywords.
-    - One scenario per observable behavior; no implementation details.
-  design:
-    - Respect the project's dependency rule (CLAUDE.md section 3) and say where each new module lives.
-    - Name the pattern used for each new structure and list the architecture docs read.
-    - Add a Mermaid sequence diagram only when the change introduces a cross-module flow or a security-critical order (payment, signing, verification); no other hand-drawn diagrams.
-  tasks:
-    - Forecast the 400-line review budget per task group (a guide, not a limit).
-    - Name per task group the docs an implementer must read (only those needed).
-    - Mark tasks in calculation or security areas as requiring a mutation run.
-
-operations:
-  apply:
-    guidance:
-      - Strict TDD per scenario (red observed, green, refactor); report red and green output.
-      - Orchestrated per docs/process/orchestration.md (tests-only and code-only writers).
-      - Keep the "Resume for the next session" block of apply-progress.md current at every step (max 8 KB).
-      - Run the gates of CLAUDE.md before ticking a task.
-  archive:
-    guidance:
-      - Sync specs before archiving and summarize the outcome.

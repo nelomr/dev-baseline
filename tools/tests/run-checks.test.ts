@@ -205,3 +205,26 @@ test('applies: a check whose probe file is absent is skipped, never evaluated', 
   assert.equal(evaluated?.skipped, undefined);
   assert.equal(evaluated?.ok, false);
 });
+
+const drift: Check = { id: 'drift', kind: 'openspec-drift', path: 'openspec/config.yaml', why: 'w' };
+const withConfig = (path: string): string | undefined => (path === 'openspec/config.yaml' ? 'x' : undefined);
+
+test('openspec-drift: skipped when no command may run', () => {
+  assert.deepEqual(runChecks([drift], withConfig, noSource), [
+    { id: 'drift', ok: true, detail: 'runs OpenSpec: needs --run', skipped: true },
+  ]);
+});
+
+test('openspec-drift: judges the report of the dry run', () => {
+  const clean = runChecks([drift], withConfig, noSource, () => '{"changes":[],"failures":[]}');
+  assert.deepEqual(clean, [{ id: 'drift', ok: true, detail: '' }]);
+  const dirty = runChecks([drift], withConfig, noSource, () => '');
+  assert.deepEqual(dirty, [{ id: 'drift', ok: false, detail: 'openspec gave no readable report' }]);
+});
+
+test('openspec-drift: a repo without its config fails and runs nothing', () => {
+  const run = (): string => assert.fail('must not run');
+  assert.deepEqual(runChecks([drift], () => undefined, noSource, run), [
+    { id: 'drift', ok: false, detail: 'openspec/config.yaml is missing' },
+  ]);
+});

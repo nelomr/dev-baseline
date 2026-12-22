@@ -6,7 +6,7 @@
 
 ## Why lite
 
-<!-- Which lite criterion applies (openspec/config.yaml) and confirmation that no behavior,
+<!-- Which lite criterion applies (project context) and confirmation that no behavior,
      security logic, calculation or persistent format changes. -->
 
 ## What Changes

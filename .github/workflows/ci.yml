@@ -25,6 +25,19 @@ jobs:
           node-version: 26
       - run: node --test tools/tests/ fixtures/
 
+  # Installs the real OpenSpec skills: the only job that downloads OpenSpec (pinned in baseline.json).
+  skills:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      - run: npm run test:skills
+
   leaks:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -48,7 +61,7 @@ jobs:
   # `version` in baseline.json is the only version. A push to main whose version has no release yet tags
   # that commit and publishes it; any other push does nothing.
   release:
-    needs: [test, leaks]
+    needs: [test, skills, leaks]
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 5

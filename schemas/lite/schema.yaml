@@ -9,10 +9,10 @@ artifacts:
     instruction: |
       Create a short proposal (under one page) with the sections of the template.
 
-      This schema is only for changes that meet the lite criteria in openspec/config.yaml
+      This schema is only for changes that meet the lite criteria in the project context
       (no new or changed behavior, no security logic, no calculation code, no persistent
       or signed format). The "Why lite" section must name the criterion that applies.
-      If any doubt exists, stop: the change uses the default `spec-driven` schema instead.
+      If any doubt exists, stop: the change uses the default `baseline` preset instead.
 
       A lite change has no specs: its `.openspec.yaml` must set `skip_specs: true`.
       Do not invent requirements.
