@@ -320,6 +320,7 @@ modules/           the same, per module, grouped by kind
 presets/, schemas/ the shared OpenSpec policy, linked by commit; OpenSpec needs them at the root
 tools/             init, check, upgrade and skills; pure logic in tools/lib, unit tests in tools/tests
 fixtures/          end-to-end tests that run the tools on throwaway repositories
+evals/             optional: runs an agent on small cases to see whether it follows the rules
 ```
 
 ## Development
@@ -333,6 +334,19 @@ The tests that install the real OpenSpec skills need the network and run apart:
 ```bash
 npm run test:skills
 ```
+
+**Evals (optional, they spend tokens).** The tests prove the code; an eval starts Claude Code on a throwaway repository
+and grades what it did: whether it asks for a missing value, fixes a lint error instead of silencing it, and leaves a
+protected file to the human. Nothing starts them for you. This prints the plan and the most it can cost:
+
+```bash
+npm run evals
+```
+
+Add `-- --run` to spend it, `--compare` to run each case without the baseline too, `--repetitions <n>` to repeat them,
+and `--budget` and `--total` to change the limits in dollars, which follow the agent's own estimate. The agent can only
+run the project's checks and read-only commands, and your own instructions and memory are left out. A few runs show
+large differences only.
 
 `init` links the presets at their last commit on `origin/main`, so it refuses to run while `presets/` or
 `schemas/` have unpublished changes. `--presets <dir>` links a local folder instead.

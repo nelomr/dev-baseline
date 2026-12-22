@@ -1,1 +1,1 @@
-{"name":"dev-baseline","private":true,"license":"MIT","type":"module","scripts":{"test":"node --test tools/tests/ fixtures/","test:skills":"node --test fixtures/online/skills.ts","init":"node tools/init.ts","check":"node tools/check.ts","skills":"node tools/skills.ts"}}
+{"name":"dev-baseline","private":true,"license":"MIT","type":"module","scripts":{"test":"node --test tools/tests/ fixtures/","test:skills":"node --test fixtures/online/skills.ts","init":"node tools/init.ts","check":"node tools/check.ts","skills":"node tools/skills.ts","evals":"node evals/run.ts"}}
