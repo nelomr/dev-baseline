@@ -1,0 +1,57 @@
+name: CI
+
+# One workflow per commit. Linux only: keep it inside the CI plan the project pays for (CLAUDE.md section 7).
+# No workflow_dispatch: "Re-run failed jobs" re-runs the failed jobs and the jobs that need them.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# Cancel stale PR runs only. On main every push gets its own group (its SHA), so no run is cancelled or
+# left pending.
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+{{CI_CHANGES}}{{CI_JOBS}}  # Every pull request and every push to main, no `needs` and no skip: the leak scan and the suppression guard.
+  # The gitleaks binary is pinned by sha256.
+  leaks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      GITLEAKS_VERSION: 8.30.1
+      GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install gitleaks
+        run: |
+          archive="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -sSfL -o "$archive" "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/$archive"
+          echo "${GITLEAKS_SHA256}  $archive" | sha256sum -c -
+          tar -xzf "$archive" gitleaks
+          rm "$archive"
+      # Pull request: base..head. Push: before..after; a zero `before` (new branch) or one no longer in the
+      # history (force push) scans everything reachable from `after`.
+      - name: Scan the pull request or pushed commits
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.event.after }}
+        run: |
+          if git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null; then
+            range="$BASE_SHA..$HEAD_SHA"
+          else
+            range="$HEAD_SHA"
+          fi
+          ./gitleaks git --redact --no-banner --config .gitleaks.toml --log-opts="$range"
+      - name: Look for lint suppressions
+        run: sh scripts/lint-suppressions.sh
+{{CI_RELEASE}}

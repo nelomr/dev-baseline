@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { idsOf, Repo } from '../repo.ts';
 
 test('skills: installed for three agents, then edited, then deleted', (t) => {
-  const repo = new Repo(t, 'node-ts,ci');
+  const repo = new Repo(t, 'node-ts,github,changesets');
   const config = readFileSync(join(repo.dir, 'openspec/config.yaml'), 'utf8');
   repo.skills('claude,codex,antigravity');
   assert.equal(readFileSync(join(repo.dir, 'openspec/config.yaml'), 'utf8'), config);

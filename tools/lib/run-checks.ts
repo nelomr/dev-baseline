@@ -1,6 +1,8 @@
 // Evaluates manifest checks against a target repo and its baseline sources.
 
 import type { Check, LimitCheck } from './manifest.ts';
+import { commandsOf, readContract } from './contract.ts';
+import type { Contract } from './contract.ts';
 import { driftOf } from './openspec-drift.ts';
 
 export interface CheckResult {
@@ -18,20 +20,47 @@ type Verdict = { ok: boolean; detail: string };
 const pass: Verdict = { ok: true, detail: '' };
 const fail = (detail: string): Verdict => ({ ok: false, detail });
 
+export interface RunOptions {
+  // Runs the pinned OpenSpec CLI; without it, checks that need it are skipped.
+  dryRun?: DryRun;
+  // The baseline's own tasks and slots, which the target's `.baseline.json` may replace.
+  contract?: Contract;
+}
+
 export function runChecks(
   checks: readonly Check[],
   read: Read,
   readSource: ReadSource,
-  dryRun?: DryRun,
+  { dryRun, contract = { tasks: {}, slots: {} } }: RunOptions = {},
 ): CheckResult[] {
-  return checks.map((check) => {
-    const probe = check.applies?.exists;
-    if (probe !== undefined && read(probe) === undefined) {
-      return { id: check.id, ok: true, detail: `not applicable: no ${probe}`, skipped: true };
-    }
+  const own = readContract(read('.baseline.json'));
+  return checks.map((entry) => {
+    const check = { ...entry, path: pathOf(entry.path, own, contract) };
+    const skip = skipReason(check, read, own, contract);
+    if (skip !== undefined) return { id: check.id, ok: true, detail: skip, skipped: true };
     if (check.kind === 'openspec-drift') return { id: check.id, ...drift(check.path, read, dryRun) };
+    if (check.kind === 'task') return { id: check.id, ...task(check.name, own) };
     return { id: check.id, ...evaluate(check, read, readSource) };
   });
+}
+
+function pathOf(path: string, own: Contract, contract: Contract): string {
+  if (!path.startsWith('slot:')) return path;
+  const slot = path.slice('slot:'.length);
+  return own.slots[slot] ?? contract.slots[slot] ?? path;
+}
+
+function skipReason(check: Check, read: Read, own: Contract, contract: Contract): string | undefined {
+  const probe = check.applies?.exists;
+  if (probe !== undefined && read(probe) === undefined) return `not applicable: no ${probe}`;
+  if (check.unlessTask === undefined) return undefined;
+  const declared = commandsOf(own.tasks[check.unlessTask]).join(' && ');
+  const isOwn = declared !== '' && declared !== commandsOf(contract.tasks[check.unlessTask]).join(' && ');
+  return isOwn ? `the project runs its own ${check.unlessTask}: ${declared}` : undefined;
+}
+
+function task(name: string, own: Contract): Verdict {
+  return commandsOf(own.tasks[name]).length > 0 ? pass : fail(`.baseline.json declares no task "${name}"`);
 }
 
 function drift(path: string, read: Read, dryRun?: DryRun): Omit<CheckResult, 'id'> {
@@ -40,7 +69,7 @@ function drift(path: string, read: Read, dryRun?: DryRun): Omit<CheckResult, 'id
   return driftOf(dryRun());
 }
 
-function evaluate(check: Exclude<Check, { kind: 'openspec-drift' }>, read: Read, readSource: ReadSource): Verdict {
+function evaluate(check: Exclude<Check, { kind: 'openspec-drift' | 'task' }>, read: Read, readSource: ReadSource): Verdict {
   const content = read(check.path);
   if (check.kind === 'absent') return content === undefined ? pass : fail(`${check.path} exists`);
   if (content === undefined) return fail(`${check.path} is missing`);

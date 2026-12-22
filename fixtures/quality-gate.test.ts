@@ -10,8 +10,8 @@ import { Sandbox } from './sandbox.ts';
 
 const ALLOW = '#[' + 'allow(dead_code)]';
 
-function rustRepo(t: TestContext, profiles = 'rust'): Sandbox {
-  const box = new Sandbox(t, new Repo(t, profiles).dir);
+function rustRepo(t: TestContext, modules = 'rust'): Sandbox {
+  const box = new Sandbox(t, new Repo(t, modules).dir);
   box.git('init', '--quiet', '-b', 'main');
   box.git('config', 'core.hooksPath', '.githooks');
   box.write('Cargo.toml', '[workspace]\n');

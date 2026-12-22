@@ -123,7 +123,7 @@ const ENGINE = 'crates/core/engine/src/domain/rules.rs';
 const VERTICAL = 'verticals/example/crates/signer/src/domain/payload.rs';
 
 function purity(t: TestContext, files: Record<string, string>): string[] {
-  const box = guard(t, 'profiles/rust/scripts/rs-domain-purity.sh');
+  const box = guard(t, 'modules/ecosystem/rust/scripts/rs-domain-purity.sh');
   for (const [path, text] of Object.entries(files)) box.write(path, text);
   const run = box.run(join(box.dir, 'scripts/rs-domain-purity.sh'));
   const found = lines(run.stderr);
@@ -177,7 +177,7 @@ test('purity: passes comments, longer words, adapters, build output and an empty
 });
 
 test('file-lines: counts code lines, not blanks or comments, in the three roots', (t) => {
-  const box = guard(t, 'profiles/rust/scripts/rs-file-lines.sh');
+  const box = guard(t, 'modules/ecosystem/rust/scripts/rs-file-lines.sh');
   const script = join(box.dir, 'scripts/rs-file-lines.sh');
   const code = (n: number): string => 'x();\n'.repeat(n);
   box.write('crates/a/src/ok.rs', `${code(600)}\n   \n  // note\n`);
@@ -191,7 +191,7 @@ test('file-lines: counts code lines, not blanks or comments, in the three roots'
 });
 
 test('crate-graph: members in order, then sorted unique edges without dev or third-party ones', (t) => {
-  const box = guard(t, 'profiles/rust/scripts/rs-crate-graph.sh');
+  const box = guard(t, 'modules/ecosystem/rust/scripts/rs-crate-graph.sh');
   const dep = (name: string, kind: string | null = null) => ({ name, kind });
   const pkg = (name: string, dependencies: object[] = []) => ({ id: `id-${name}`, name, dependencies });
   const metadata = {

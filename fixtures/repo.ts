@@ -21,11 +21,11 @@ export interface CheckRun {
 export class Repo {
   readonly dir: string;
 
-  constructor(t: TestContext, profiles: string) {
+  constructor(t: TestContext, modules: string) {
     // Real path: git resolves symlinks (macOS /var), and the hook compares paths with git's root.
     this.dir = realpathSync(mkdtempSync(join(tmpdir(), 'baseline-fixture-')));
     t.after(() => rmSync(this.dir, { recursive: true, force: true }));
-    const args = ['tools/init.ts', this.dir, '--name', 'fixture', '--profiles', profiles, '--presets', root];
+    const args = ['tools/init.ts', this.dir, '--name', 'fixture', '--modules', modules, '--presets', root];
     const run = spawnSync(process.execPath, args, { cwd: root, encoding: 'utf8' });
     if (run.status !== 0) throw new Error(`init failed: ${run.stderr}`);
   }

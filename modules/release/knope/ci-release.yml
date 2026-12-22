@@ -1,0 +1,118 @@
+  # Release gate: only a push to main with every job it needs green. A job skipped by the path filter is fine;
+  # a failed or cancelled one is not. Never on a pull request.
+  # The version PR opened by prepare is created with GITHUB_TOKEN, so its pull_request run waits for a
+  # manual "Approve workflows to run". The merge is a human push to main, whose run is the real gate.
+  release:
+    needs: [{{CI_NEEDS}}]
+    if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.leaks.result == 'success' && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      mode: ${{ steps.mode.outputs.mode }}
+      sha: ${{ steps.mode.outputs.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      # none: a newer push to main exists (its own run acts). Otherwise, as changesets/action does,
+      # main's version without a v<version> tag means the version PR was merged, so
+      # mode=release (tag main's tip); with the tag, mode=prepare (open or update the version PR).
+      - id: mode
+        name: Decide the release mode from the state of main
+        env:
+          RUN_SHA: ${{ github.sha }}
+        run: |
+          mode=prepare
+          if [ "$(git rev-parse origin/main)" != "$RUN_SHA" ]; then
+            echo "::notice::main moved past this commit; the newer push's run acts."
+            mode=none
+          else
+            version=$({{VERSION_COMMAND}})
+            if ! git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then
+              mode=release
+            fi
+          fi
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
+          echo "sha=$RUN_SHA" >> "$GITHUB_OUTPUT"
+
+  # Version PR flow, the knope recipe "Preview releases with pull requests" with GITHUB_TOKEN only:
+  # main is green and its version is already tagged, so knope opens or updates ONE version PR (branch
+  # `release`) with the next version and its CHANGELOG section.
+  prepare:
+    needs: release
+    # A status function is required: without one, success() applies and a skipped ancestor skips this job.
+    if: ${{ !cancelled() && needs.release.result == 'success' && needs.release.outputs.mode == 'prepare' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: release
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      # Keeps the checkout credentials: knope's open-release-pr pushes the `release` branch.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.release.outputs.sha }}
+          fetch-depth: 0
+      - uses: knope-dev/action@19617851f9f13ab2f27a05989c55efb18aca3675 # v2.1.2
+        with:
+          version: 0.24.0
+      - name: Configure the commit author
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+      # Switches to `release` and stages the bump and the CHANGELOG section (nothing when empty).
+      - run: knope prepare-release
+      # knope rewrites package.json without its final newline, which vp fmt would flag.
+      - name: Restore the final newline of the package.json files
+        run: |
+          for f in package.json; do
+            if [ -f "$f" ] && [ -n "$(tail -c1 "$f")" ]; then
+              echo >> "$f"
+              git add "$f"
+            fi
+          done
+      - name: Commit, push and open or update the version PR
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          if git diff --cached --quiet; then
+            echo "::notice::Nothing to release since the last tag."
+          else
+            knope open-release-pr
+          fi
+
+  # main is green and its version has no v<version> tag yet (the version PR was merged), so knope tags
+  # main's tip and creates the GitHub Release from its CHANGELOG section ("production").
+  # To attach build artifacts: add a build job before this one, give this job `needs: [release, build]`
+  # and download them into the path of knope's [package] `assets`.
+  publish:
+    needs: release
+    # A status function is required: without one, success() applies and a skipped ancestor skips this job.
+    if: ${{ !cancelled() && needs.release.result == 'success' && needs.release.outputs.mode == 'release' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: release
+      cancel-in-progress: false
+    permissions:
+      contents: write
+    steps:
+      # knope creates the tag through the GitHub release API (target_commitish = HEAD); no git push.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.release.outputs.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: knope-dev/action@19617851f9f13ab2f27a05989c55efb18aca3675 # v2.1.2
+        with:
+          version: 0.24.0
+      - run: knope release
+        env:
+          GITHUB_TOKEN: ${{ github.token }}

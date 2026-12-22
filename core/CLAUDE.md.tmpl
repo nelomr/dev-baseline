@@ -34,8 +34,9 @@ conflict, follow this file silently.
 <!-- The project writes here: a table of layers and choices (runtime, framework, state, tooling) with the
      pinned versions or the files that pin them (`.nvmrc`, `rust-toolchain.toml`, `package.json`). -->
 
-Commands: {{COMMANDS}}
-All: `sh scripts/leaks.sh` (leaks in uncommitted work), `sh scripts/lint-suppressions.sh`.
+Commands (tasks of `.baseline.json`; `{...}` is an argument):
+
+{{COMMANDS}}
 
 ## 3. Architecture
 
@@ -81,10 +82,10 @@ All: `sh scripts/leaks.sh` (leaks in uncommitted work), `sh scripts/lint-suppres
 - Git hooks (`.githooks/`, on with `git config core.hooksPath .githooks`): pre-commit runs gitleaks and the
   format and lint of what is staged; commit-msg checks Conventional Commits; pre-push runs gitleaks on the
   pushed commits.
-- CI: one workflow `ci.yml` on PRs and pushes to main (a `changes` job picks the heavy jobs by path; stale
-  PR runs cancelled; the leaks job never skips). It must fit the CI plan the project pays for.
-- Releases, if any, go only through the version PR opened after main is green (see `knope.toml`).
-- Versioning: every behavior change adds a change file when the project uses knope.
+- CI: one workflow `ci.yml` on PRs and pushes to main (stale PR runs cancelled; the leak and suppression job
+  never skips). It must fit the CI plan the project pays for.
+- Releases, if any, go only through the version PR opened after main is green.
+- Versioning: every behavior change adds a change file when the project uses knope or changesets.
 
 ## 8. Scope discipline (every agent)
 

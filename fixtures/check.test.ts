@@ -4,15 +4,15 @@ import { idsOf, Repo } from './repo.ts';
 
 const NODE = 'node-ts';
 const RUST = 'rust';
-const CI = 'node-ts,ci';
+const CI = 'node-ts,github,knope';
 
-for (const [name, profiles, skipped] of [
+for (const [name, modules, skipped] of [
   ['node-ts-min', NODE, ['core.openspec-drift']],
   ['rust-min', RUST, ['core.openspec-drift']],
-  ['polyglot', 'node-ts,rust,ci,frontend', ['core.openspec-drift']],
+  ['polyglot', 'node-ts,rust,github,knope,frontend', ['core.openspec-drift']],
 ] as const) {
   test(`${name}: a repo written by init passes every check`, (t) => {
-    const run = new Repo(t, profiles).stubSkills().check();
+    const run = new Repo(t, modules).stubSkills().check();
     assert.equal(run.code, 0, run.output);
     assert.deepEqual(run.lines('FAIL'), []);
     assert.deepEqual(idsOf(run.lines('SKIP')), skipped);

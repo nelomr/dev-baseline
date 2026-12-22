@@ -2,7 +2,7 @@
 # TODO(human): add every manifest that carries the version (workspace Cargo.toml, app package.json files,
 # `{ path = "Cargo.lock", dependency = "<crate>" }`, tauri.conf.json...).
 [package]
-versioned_files = ["package.json"]
+versioned_files = [{{VERSIONED_FILES}}]
 changelog = "CHANGELOG.md"
 
 [[workflows]]

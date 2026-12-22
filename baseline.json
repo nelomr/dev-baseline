@@ -1,5 +1,5 @@
 {
-  "version": "0.4.0",
+  "version": "0.5.0",
   "openspec": {
     "version": "2.4.2",
     "presets": "https://github.com/nelomr/dev-baseline"
@@ -9,10 +9,24 @@
     "PROJECT_CONTEXT",
     "GATES",
     "COMMANDS",
-    "PRESETS_SOURCE"
+    "PRESETS_SOURCE",
+    "VERSIONED_FILES",
+    "VERSION_COMMAND"
   ],
-  "profiles": {
+  "slots": {
+    "hooks.pre-commit": ".githooks/pre-commit",
+    "hooks.commit-msg": ".githooks/commit-msg",
+    "hooks.pre-push": ".githooks/pre-push"
+  },
+  "aliases": {
+    "ci": [
+      "github",
+      "knope"
+    ]
+  },
+  "modules": {
     "core": {
+      "dimension": "core",
       "requires": [],
       "files": [
         {
@@ -107,6 +121,11 @@
         }
       ],
       "settingsFragment": null,
+      "tasks": {
+        "leaks": "sh scripts/leaks.sh",
+        "suppressions": "sh scripts/lint-suppressions.sh",
+        "commit-message": "sh .githooks/commit-msg {file}"
+      },
       "checks": [
         {
           "id": "core.claude-md",
@@ -245,20 +264,23 @@
           "kind": "file-equals",
           "path": "scripts/lint-suppressions.sh",
           "src": "core/scripts/lint-suppressions.sh",
-          "why": "The suppression guard must not drift or be weakened."
+          "why": "The suppression guard must not drift or be weakened.",
+          "unlessTask": "suppressions"
         },
         {
           "id": "core.lint-suppressions-exceptions",
           "kind": "file-exists",
           "path": "scripts/lint-suppressions/exceptions.json",
-          "why": "Approved exceptions are recorded here, never inline."
+          "why": "Approved exceptions are recorded here, never inline.",
+          "unlessTask": "suppressions"
         },
         {
           "id": "core.leaks-script",
           "kind": "file-equals",
           "path": "scripts/leaks.sh",
           "src": "core/scripts/leaks.sh",
-          "why": "Agents scan uncommitted work for leaks before handing it over."
+          "why": "Agents scan uncommitted work for leaks before handing it over.",
+          "unlessTask": "leaks"
         },
         {
           "id": "core.skill-openspec",
@@ -328,7 +350,7 @@
         {
           "id": "core.hook-pre-commit-gitleaks",
           "kind": "text-includes",
-          "path": ".githooks/pre-commit",
+          "path": "slot:hooks.pre-commit",
           "values": [
             "gitleaks git --pre-commit --staged"
           ],
@@ -336,17 +358,20 @@
         },
         {
           "id": "core.hook-pre-push",
-          "kind": "file-equals",
-          "path": ".githooks/pre-push",
-          "src": "core/.githooks/pre-push",
-          "why": "Pre-push scans every pushed commit for secrets."
+          "kind": "text-includes",
+          "path": "slot:hooks.pre-push",
+          "why": "Pre-push scans every pushed commit for secrets.",
+          "values": [
+            "gitleaks git --log-opts="
+          ]
         },
         {
           "id": "core.hook-commit-msg",
           "kind": "file-equals",
-          "path": ".githooks/commit-msg",
+          "path": "slot:hooks.commit-msg",
           "src": "core/.githooks/commit-msg",
-          "why": "Commit messages are linted as Conventional Commits."
+          "why": "Commit messages are linted as Conventional Commits.",
+          "unlessTask": "commit-message"
         },
         {
           "id": "core.gitleaks-config",
@@ -373,68 +398,111 @@
           "path": ".claude/skills/baseline-adopt/SKILL.md",
           "src": "core/.claude/skills/baseline-adopt/SKILL.md",
           "why": "The adoption skill must match the baseline so every repo updates the same way."
+        },
+        {
+          "id": "core.task-check",
+          "kind": "task",
+          "path": ".baseline.json",
+          "name": "check",
+          "why": "Rules, hooks and instructions name this task for format, lint and types."
+        },
+        {
+          "id": "core.task-test",
+          "kind": "task",
+          "path": ".baseline.json",
+          "name": "test",
+          "why": "Rules, hooks and instructions name this task for the tests."
+        },
+        {
+          "id": "core.task-leaks",
+          "kind": "task",
+          "path": ".baseline.json",
+          "name": "leaks",
+          "why": "Rules, hooks and instructions name this task for the leak scan."
+        },
+        {
+          "id": "core.task-suppressions",
+          "kind": "task",
+          "path": ".baseline.json",
+          "name": "suppressions",
+          "why": "Rules, hooks and instructions name this task for the suppression guard."
         }
       ]
     },
     "node-ts": {
-      "requires": [
-        "core"
-      ],
+      "dimension": "ecosystem",
+      "requires": [],
       "files": [
         {
-          "src": "profiles/node-ts/.nvmrc",
+          "src": "modules/ecosystem/node-ts/.nvmrc",
           "dest": ".nvmrc",
           "mode": "copy"
         },
         {
-          "src": "profiles/node-ts/commitlint.config.mjs",
+          "src": "modules/ecosystem/node-ts/commitlint.config.mjs",
           "dest": "commitlint.config.mjs",
           "mode": "copy"
         },
         {
-          "src": "profiles/node-ts/package.json.tmpl",
+          "src": "modules/ecosystem/node-ts/package.json.tmpl",
           "dest": "package.json",
           "mode": "template"
         },
         {
-          "src": "profiles/node-ts/pnpm-workspace.yaml",
+          "src": "modules/ecosystem/node-ts/pnpm-workspace.yaml",
           "dest": "pnpm-workspace.yaml",
           "mode": "copy"
         },
         {
-          "src": "profiles/node-ts/scripts/mutate.ts",
+          "src": "modules/ecosystem/node-ts/scripts/mutate.ts",
           "dest": "scripts/mutate.ts",
           "mode": "copy"
         },
         {
-          "src": "profiles/node-ts/scripts/mutate/areas.ts",
+          "src": "modules/ecosystem/node-ts/scripts/mutate/areas.ts",
           "dest": "scripts/mutate/areas.ts",
           "mode": "copy"
         },
         {
-          "src": "profiles/node-ts/stryker.config.mjs",
+          "src": "modules/ecosystem/node-ts/stryker.config.mjs",
           "dest": "stryker.config.mjs",
           "mode": "copy"
         },
         {
-          "src": "profiles/node-ts/tsconfig.base.json",
+          "src": "modules/ecosystem/node-ts/tsconfig.base.json",
           "dest": "tsconfig.base.json",
           "mode": "copy"
         },
         {
-          "src": "profiles/node-ts/tsconfig.json",
+          "src": "modules/ecosystem/node-ts/tsconfig.json",
           "dest": "tsconfig.json",
           "mode": "copy"
         },
         {
-          "src": "profiles/node-ts/vite.config.ts.tmpl",
+          "src": "modules/ecosystem/node-ts/vite.config.ts.tmpl",
           "dest": "vite.config.ts",
           "mode": "template"
         }
       ],
       "settingsFragment": null,
-      "gates": "profiles/node-ts/gates.md",
-      "gitignore": "profiles/node-ts/gitignore",
+      "gates": "modules/ecosystem/node-ts/gates.md",
+      "gitignore": "modules/ecosystem/node-ts/gitignore",
+      "tasks": {
+        "check": "pnpm exec vp check",
+        "test": "pnpm exec vp test",
+        "mutate": "pnpm mutate {area}",
+        "ready": "pnpm ready"
+      },
+      "ci": {
+        "job": "modules/ecosystem/node-ts/ci-job.yml",
+        "name": "node",
+        "match": "^(apps|packages|src|tests|scripts)/|^[^/]+\\.(ts|mjs)$|^package\\.json$|^pnpm-[^/]*\\.yaml$|^\\.nvmrc$|^tsconfig[^/]*\\.json$|\\.(md|yml|json)$",
+        "ignore": "\\.rs$"
+      },
+      "release": {
+        "versionFile": "package.json",
+        "versionCommand": "jq -r .version package.json"
+      },
       "checks": [
         {
           "id": "node-ts.nvmrc",
@@ -471,7 +539,7 @@
           "id": "node-ts.tsconfig-base",
           "kind": "file-equals",
           "path": "tsconfig.base.json",
-          "src": "profiles/node-ts/tsconfig.base.json",
+          "src": "modules/ecosystem/node-ts/tsconfig.base.json",
           "why": "Strict TypeScript options must not drift."
         },
         {
@@ -558,7 +626,7 @@
           "id": "node-ts.commitlint",
           "kind": "file-equals",
           "path": "commitlint.config.mjs",
-          "src": "profiles/node-ts/commitlint.config.mjs",
+          "src": "modules/ecosystem/node-ts/commitlint.config.mjs",
           "why": "Conventional Commits configuration must not drift."
         },
         {
@@ -582,59 +650,72 @@
       ]
     },
     "rust": {
-      "requires": [
-        "core"
-      ],
+      "dimension": "ecosystem",
+      "requires": [],
       "files": [
         {
-          "src": "profiles/rust/.cargo/mutants.toml",
+          "src": "modules/ecosystem/rust/.cargo/mutants.toml",
           "dest": ".cargo/mutants.toml",
           "mode": "copy"
         },
         {
-          "src": "profiles/rust/.claude/skills/rust-conventions/SKILL.md",
+          "src": "modules/ecosystem/rust/.claude/skills/rust-conventions/SKILL.md",
           "dest": ".claude/skills/rust-conventions/SKILL.md",
           "mode": "copy"
         },
         {
-          "src": "profiles/rust/clippy.toml",
+          "src": "modules/ecosystem/rust/clippy.toml",
           "dest": "clippy.toml",
           "mode": "copy"
         },
         {
-          "src": "profiles/rust/deny.toml",
+          "src": "modules/ecosystem/rust/deny.toml",
           "dest": "deny.toml",
           "mode": "copy"
         },
         {
-          "src": "profiles/rust/rust-toolchain.toml",
+          "src": "modules/ecosystem/rust/rust-toolchain.toml",
           "dest": "rust-toolchain.toml",
           "mode": "copy"
         },
         {
-          "src": "profiles/rust/rustfmt.toml",
+          "src": "modules/ecosystem/rust/rustfmt.toml",
           "dest": "rustfmt.toml",
           "mode": "copy"
         },
         {
-          "src": "profiles/rust/scripts/rs-crate-graph.sh",
+          "src": "modules/ecosystem/rust/scripts/rs-crate-graph.sh",
           "dest": "scripts/rs-crate-graph.sh",
           "mode": "copy"
         },
         {
-          "src": "profiles/rust/scripts/rs-domain-purity.sh",
+          "src": "modules/ecosystem/rust/scripts/rs-domain-purity.sh",
           "dest": "scripts/rs-domain-purity.sh",
           "mode": "copy"
         },
         {
-          "src": "profiles/rust/scripts/rs-file-lines.sh",
+          "src": "modules/ecosystem/rust/scripts/rs-file-lines.sh",
           "dest": "scripts/rs-file-lines.sh",
           "mode": "copy"
         }
       ],
-      "settingsFragment": "profiles/rust/.claude/settings.rust.json",
-      "gates": "profiles/rust/gates.md",
-      "gitignore": "profiles/rust/gitignore",
+      "settingsFragment": "modules/ecosystem/rust/.claude/settings.rust.json",
+      "gates": "modules/ecosystem/rust/gates.md",
+      "gitignore": "modules/ecosystem/rust/gitignore",
+      "tasks": {
+        "check": "cargo fmt --all --check && cargo clippy --all-targets -- -D warnings && cargo deny check && sh scripts/rs-file-lines.sh && sh scripts/rs-domain-purity.sh",
+        "test": "cargo nextest run --workspace",
+        "mutate": "cargo mutants --package {area}"
+      },
+      "ci": {
+        "job": "modules/ecosystem/rust/ci-job.yml",
+        "name": "rust",
+        "match": "\\.rs$|(^|/)Cargo\\.toml$|^Cargo\\.lock$|^rust-toolchain\\.toml$|^clippy\\.toml$|^rustfmt\\.toml$|^deny\\.toml$|^\\.cargo/|^scripts/[^/]*\\.sh$|^\\.github/workflows/ci\\.yml$"
+      },
+      "release": {
+        "versionFile": "Cargo.toml",
+        "versionCommand": "sed -n 's/^version *= *\"\\(.*\\)\"/\\1/p' Cargo.toml | head -n 1"
+      },
       "checks": [
         {
           "id": "rust.clippy-limits.cognitive-complexity",
@@ -696,14 +777,14 @@
           "id": "rust.file-lines",
           "kind": "file-equals",
           "path": "scripts/rs-file-lines.sh",
-          "src": "profiles/rust/scripts/rs-file-lines.sh",
+          "src": "modules/ecosystem/rust/scripts/rs-file-lines.sh",
           "why": "The 600-line file guard must not drift."
         },
         {
           "id": "rust.domain-purity",
           "kind": "file-equals",
           "path": "scripts/rs-domain-purity.sh",
-          "src": "profiles/rust/scripts/rs-domain-purity.sh",
+          "src": "modules/ecosystem/rust/scripts/rs-domain-purity.sh",
           "why": "The domain purity scan must not drift."
         },
         {
@@ -733,52 +814,45 @@
         }
       ]
     },
-    "ci": {
-      "requires": [
-        "core",
-        "node-ts"
-      ],
+    "github": {
+      "dimension": "ci",
+      "requires": [],
       "files": [
         {
-          "src": "profiles/ci/.github/workflows/ci.yml.tmpl",
+          "src": "modules/ci/github/.github/workflows/ci.yml.tmpl",
           "dest": ".github/workflows/ci.yml",
-          "mode": "template"
-        },
-        {
-          "src": "profiles/ci/knope.toml.tmpl",
-          "dest": "knope.toml",
           "mode": "template"
         }
       ],
       "settingsFragment": null,
       "checks": [
         {
-          "id": "ci.workflow",
+          "id": "github.workflow",
           "kind": "file-exists",
           "path": ".github/workflows/ci.yml",
           "why": "One CI workflow runs the gates."
         },
         {
-          "id": "ci.suppressions",
+          "id": "github.suppressions",
           "kind": "text-includes",
           "path": ".github/workflows/ci.yml",
           "values": [
             "scripts/lint-suppressions.sh"
           ],
-          "why": "CI runs the suppression guard."
+          "why": "CI runs the suppression guard.",
+          "unlessTask": "suppressions"
         },
         {
-          "id": "ci.leaks",
+          "id": "github.leaks",
           "kind": "text-includes",
           "path": ".github/workflows/ci.yml",
           "values": [
-            "  leaks:",
             "gitleaks"
           ],
-          "why": "A leaks job scans every PR and push, with no skip."
+          "why": "Every pull request and push is scanned for secrets."
         },
         {
-          "id": "ci.stale-runs",
+          "id": "github.stale-runs",
           "kind": "text-includes",
           "path": ".github/workflows/ci.yml",
           "values": [
@@ -786,35 +860,35 @@
             "cancel-in-progress"
           ],
           "why": "Stale PR runs are cancelled."
-        },
+        }
+      ]
+    },
+    "knope": {
+      "dimension": "release",
+      "requires": [],
+      "needs": [
+        "ecosystem"
+      ],
+      "files": [
         {
-          "id": "ci.changes-job",
-          "kind": "text-includes",
-          "path": ".github/workflows/ci.yml",
-          "values": [
-            "  changes:"
-          ],
-          "why": "A changes job picks the heavy jobs by path."
-        },
+          "src": "modules/release/knope/knope.toml.tmpl",
+          "dest": "knope.toml",
+          "mode": "template"
+        }
+      ],
+      "settingsFragment": null,
+      "ci": {
+        "job": "modules/release/knope/ci-release.yml"
+      },
+      "checks": [
         {
-          "id": "ci.release-jobs",
-          "kind": "text-includes",
-          "path": ".github/workflows/ci.yml",
-          "values": [
-            "  release:",
-            "  prepare:",
-            "  publish:"
-          ],
-          "why": "Releases go through the knope version PR jobs."
-        },
-        {
-          "id": "ci.knope",
+          "id": "knope.config",
           "kind": "file-exists",
           "path": "knope.toml",
           "why": "Versioning and releases are configured with knope."
         },
         {
-          "id": "ci.knope-workflows",
+          "id": "knope.workflows",
           "kind": "text-includes",
           "path": "knope.toml",
           "values": [
@@ -824,228 +898,289 @@
             "document-change"
           ],
           "why": "The version PR flow and change files exist."
+        },
+        {
+          "id": "knope.release-jobs",
+          "kind": "text-includes",
+          "path": ".github/workflows/ci.yml",
+          "values": [
+            "  release:",
+            "  prepare:",
+            "  publish:"
+          ],
+          "why": "Releases go through the knope version PR jobs.",
+          "applies": {
+            "exists": ".github/workflows/ci.yml"
+          }
         }
       ]
     },
-    "frontend": {
+    "changesets": {
+      "dimension": "release",
       "requires": [
-        "core",
         "node-ts"
       ],
       "files": [
         {
-          "src": "profiles/frontend/.claude/skills/impeccable/LICENSE",
+          "src": "modules/release/changesets/.changeset/config.json",
+          "dest": ".changeset/config.json",
+          "mode": "copy"
+        }
+      ],
+      "settingsFragment": null,
+      "packageJson": "modules/release/changesets/package.part.json",
+      "ci": {
+        "job": "modules/release/changesets/ci-release.yml"
+      },
+      "checks": [
+        {
+          "id": "changesets.config",
+          "kind": "file-exists",
+          "path": ".changeset/config.json",
+          "why": "Versioning and releases are configured with changesets."
+        },
+        {
+          "id": "changesets.package",
+          "kind": "text-includes",
+          "path": "package.json",
+          "values": [
+            "\"@changesets/cli\":"
+          ],
+          "why": "The version command runs from the pinned dependencies."
+        },
+        {
+          "id": "changesets.release-job",
+          "kind": "text-includes",
+          "path": ".github/workflows/ci.yml",
+          "values": [
+            "changesets/action@"
+          ],
+          "applies": {
+            "exists": ".github/workflows/ci.yml"
+          },
+          "why": "Releases go through the version PR, after main is green."
+        }
+      ]
+    },
+    "frontend": {
+      "dimension": "frontend",
+      "requires": [
+        "node-ts"
+      ],
+      "files": [
+        {
+          "src": "modules/frontend/.claude/skills/impeccable/LICENSE",
           "dest": ".claude/skills/impeccable/LICENSE",
           "mode": "copy"
         },
         {
-          "src": "profiles/frontend/.claude/skills/impeccable/PINNED.md",
+          "src": "modules/frontend/.claude/skills/impeccable/PINNED.md",
           "dest": ".claude/skills/impeccable/PINNED.md",
           "mode": "copy"
         },
         {
-          "src": "profiles/frontend/.claude/skills/impeccable/SKILL.md",
+          "src": "modules/frontend/.claude/skills/impeccable/SKILL.md",
           "dest": ".claude/skills/impeccable/SKILL.md",
           "mode": "copy"
         },
         {
-          "src": "profiles/frontend/.claude/skills/impeccable/reference/adapt.md",
+          "src": "modules/frontend/.claude/skills/impeccable/reference/adapt.md",
           "dest": ".claude/skills/impeccable/reference/adapt.md",
           "mode": "copy"
         },
         {
-          "src": "profiles/frontend/.claude/skills/impeccable/reference/animate.md",
+          "src": "modules/frontend/.claude/skills/impeccable/reference/animate.md",
           "dest": ".claude/skills/impeccable/reference/animate.md",
           "mode": "copy"
         },
         {
-          "src": "profiles/frontend/.claude/skills/impeccable/reference/audit.md",
+          "src": "modules/frontend/.claude/skills/impeccable/reference/audit.md",
           "dest": ".claude/skills/impeccable/reference/audit.md",
           "mode": "copy"
         },
         {
-          "src": "profiles/frontend/.claude/skills/impeccable/reference/bolder.md",
+          "src": "modules/frontend/.claude/skills/impeccable/reference/bolder.md",
           "dest": ".claude/skills/impeccable/reference/bolder.md",
           "mode": "copy"
         },
         {
-          "src": "profiles/frontend/.claude/skills/impeccable/reference/clarify.md",
+          "src": "modules/frontend/.claude/skills/impeccable/reference/clarify.md",
           "dest": ".claude/skills/impeccable/reference/clarify.md",
           "mode": "copy"
         },
         {
-          "src": "profiles/frontend/.claude/skills/impeccable/reference/colorize.md",
+          "src": "modules/frontend/.claude/skills/impeccable/reference/colorize.md",
           "dest": ".claude/skills/impeccable/reference/colorize.md",
           "mode": "copy"
         },
         {
-          "src": "profiles/frontend/.claude/skills/impeccable/reference/component-review.md",
+          "src": "modules/frontend/.claude/skills/impeccable/reference/component-review.md",
           "dest": ".claude/skills/impeccable/reference/component-review.md",
           "mode": "copy"
         },
         {
-          "src": "profiles/frontend/.claude/skills/impeccable/reference/craft-floor.md",
+          "src": "modules/frontend/.claude/skills/impeccable/reference/craft-floor.md",
           "dest": ".claude/skills/impeccable/reference/craft-floor.md",
           "mode": "copy"
         },
         {
-          "src": "profiles/frontend/.claude/skills/impeccable/reference/craft.md",
+          "src": "modules/frontend/.claude/skills/impeccable/reference/craft.md",
           "dest": ".claude/skills/impeccable/reference/craft.md",
           "mode": "copy"
         },
         {
-          "src": "profiles/frontend/.claude/skills/impeccable/reference/critique-rubric.md",
+          "src": "modules/frontend/.claude/skills/impeccable/reference/critique-rubric.md",
           "dest": ".claude/skills/impeccable/reference/critique-rubric.md",
           "mode": "copy"
         },
         {
-          "src": "profiles/frontend/.claude/skills/impeccable/reference/critique.md",
+          "src": "modules/frontend/.claude/skills/impeccable/reference/critique.md",
           "dest": ".claude/skills/impeccable/reference/critique.md",
           "mode": "copy"
         },
         {
-          "src": "profiles/frontend/.claude/skills/impeccable/reference/degraded/asset-producer.md",
+          "src": "modules/frontend/.claude/skills/impeccable/reference/degraded/asset-producer.md",
           "dest": ".claude/skills/impeccable/reference/degraded/asset-producer.md",
           "mode": "copy"
         },
         {
-          "src": "profiles/frontend/.claude/skills/impeccable/reference/degraded/documenter.md",
+          "src": "modules/frontend/.claude/skills/impeccable/reference/degraded/documenter.md",
           "dest": ".claude/skills/impeccable/reference/degraded/documenter.md",
           "mode": "copy"
         },
         {
-          "src": "profiles/frontend/.claude/skills/impeccable/reference/degraded/finish-reviewer.md",
+          "src": "modules/frontend/.claude/skills/impeccable/reference/degraded/finish-reviewer.md",
           "dest": ".claude/skills/impeccable/reference/degraded/finish-reviewer.md",
           "mode": "copy"
         },
         {
-          "src": "profiles/frontend/.claude/skills/impeccable/reference/degraded/manual-edit-applier.md",
+          "src": "modules/frontend/.claude/skills/impeccable/reference/degraded/manual-edit-applier.md",
           "dest": ".claude/skills/impeccable/reference/degraded/manual-edit-applier.md",
           "mode": "copy"
         },
         {
-          "src": "profiles/frontend/.claude/skills/impeccable/reference/degraded/motion-reviewer.md",
+          "src": "modules/frontend/.claude/skills/impeccable/reference/degraded/motion-reviewer.md",
           "dest": ".claude/skills/impeccable/reference/degraded/motion-reviewer.md",
           "mode": "copy"
         },
         {
-          "src": "profiles/frontend/.claude/skills/impeccable/reference/delight.md",
+          "src": "modules/frontend/.claude/skills/impeccable/reference/delight.md",
           "dest": ".claude/skills/impeccable/reference/delight.md",
           "mode": "copy"
         },
         {
-          "src": "profiles/frontend/.claude/skills/impeccable/reference/distill.md",
+          "src": "modules/frontend/.claude/skills/impeccable/reference/distill.md",
           "dest": ".claude/skills/impeccable/reference/distill.md",
           "mode": "copy"
         },
         {
-          "src": "profiles/frontend/.claude/skills/impeccable/reference/document.md",
+          "src": "modules/frontend/.claude/skills/impeccable/reference/document.md",
           "dest": ".claude/skills/impeccable/reference/document.md",
           "mode": "copy"
         },
         {
-          "src": "profiles/frontend/.claude/skills/impeccable/reference/extract.md",
+          "src": "modules/frontend/.claude/skills/impeccable/reference/extract.md",
           "dest": ".claude/skills/impeccable/reference/extract.md",
           "mode": "copy"
         },
         {
-          "src": "profiles/frontend/.claude/skills/impeccable/reference/harden.md",
+          "src": "modules/frontend/.claude/skills/impeccable/reference/harden.md",
           "dest": ".claude/skills/impeccable/reference/harden.md",
           "mode": "copy"
         },
         {
-          "src": "profiles/frontend/.claude/skills/impeccable/reference/init.md",
+          "src": "modules/frontend/.claude/skills/impeccable/reference/init.md",
           "dest": ".claude/skills/impeccable/reference/init.md",
           "mode": "copy"
         },
         {
-          "src": "profiles/frontend/.claude/skills/impeccable/reference/layout.md",
+          "src": "modules/frontend/.claude/skills/impeccable/reference/layout.md",
           "dest": ".claude/skills/impeccable/reference/layout.md",
           "mode": "copy"
         },
         {
-          "src": "profiles/frontend/.claude/skills/impeccable/reference/mode-operate.md",
+          "src": "modules/frontend/.claude/skills/impeccable/reference/mode-operate.md",
           "dest": ".claude/skills/impeccable/reference/mode-operate.md",
           "mode": "copy"
         },
         {
-          "src": "profiles/frontend/.claude/skills/impeccable/reference/mode-persuade.md",
+          "src": "modules/frontend/.claude/skills/impeccable/reference/mode-persuade.md",
           "dest": ".claude/skills/impeccable/reference/mode-persuade.md",
           "mode": "copy"
         },
         {
-          "src": "profiles/frontend/.claude/skills/impeccable/reference/mode-read.md",
+          "src": "modules/frontend/.claude/skills/impeccable/reference/mode-read.md",
           "dest": ".claude/skills/impeccable/reference/mode-read.md",
           "mode": "copy"
         },
         {
-          "src": "profiles/frontend/.claude/skills/impeccable/reference/new-work-world.md",
+          "src": "modules/frontend/.claude/skills/impeccable/reference/new-work-world.md",
           "dest": ".claude/skills/impeccable/reference/new-work-world.md",
           "mode": "copy"
         },
         {
-          "src": "profiles/frontend/.claude/skills/impeccable/reference/new-work.md",
+          "src": "modules/frontend/.claude/skills/impeccable/reference/new-work.md",
           "dest": ".claude/skills/impeccable/reference/new-work.md",
           "mode": "copy"
         },
         {
-          "src": "profiles/frontend/.claude/skills/impeccable/reference/onboard.md",
+          "src": "modules/frontend/.claude/skills/impeccable/reference/onboard.md",
           "dest": ".claude/skills/impeccable/reference/onboard.md",
           "mode": "copy"
         },
         {
-          "src": "profiles/frontend/.claude/skills/impeccable/reference/operate.md",
+          "src": "modules/frontend/.claude/skills/impeccable/reference/operate.md",
           "dest": ".claude/skills/impeccable/reference/operate.md",
           "mode": "copy"
         },
         {
-          "src": "profiles/frontend/.claude/skills/impeccable/reference/optimize.md",
+          "src": "modules/frontend/.claude/skills/impeccable/reference/optimize.md",
           "dest": ".claude/skills/impeccable/reference/optimize.md",
           "mode": "copy"
         },
         {
-          "src": "profiles/frontend/.claude/skills/impeccable/reference/overdrive.md",
+          "src": "modules/frontend/.claude/skills/impeccable/reference/overdrive.md",
           "dest": ".claude/skills/impeccable/reference/overdrive.md",
           "mode": "copy"
         },
         {
-          "src": "profiles/frontend/.claude/skills/impeccable/reference/polish.md",
+          "src": "modules/frontend/.claude/skills/impeccable/reference/polish.md",
           "dest": ".claude/skills/impeccable/reference/polish.md",
           "mode": "copy"
         },
         {
-          "src": "profiles/frontend/.claude/skills/impeccable/reference/quieter.md",
+          "src": "modules/frontend/.claude/skills/impeccable/reference/quieter.md",
           "dest": ".claude/skills/impeccable/reference/quieter.md",
           "mode": "copy"
         },
         {
-          "src": "profiles/frontend/.claude/skills/impeccable/reference/region-map.md",
+          "src": "modules/frontend/.claude/skills/impeccable/reference/region-map.md",
           "dest": ".claude/skills/impeccable/reference/region-map.md",
           "mode": "copy"
         },
         {
-          "src": "profiles/frontend/.claude/skills/impeccable/reference/routing.md",
+          "src": "modules/frontend/.claude/skills/impeccable/reference/routing.md",
           "dest": ".claude/skills/impeccable/reference/routing.md",
           "mode": "copy"
         },
         {
-          "src": "profiles/frontend/.claude/skills/impeccable/reference/shape.md",
+          "src": "modules/frontend/.claude/skills/impeccable/reference/shape.md",
           "dest": ".claude/skills/impeccable/reference/shape.md",
           "mode": "copy"
         },
         {
-          "src": "profiles/frontend/.claude/skills/impeccable/reference/typeset.md",
+          "src": "modules/frontend/.claude/skills/impeccable/reference/typeset.md",
           "dest": ".claude/skills/impeccable/reference/typeset.md",
           "mode": "copy"
         },
         {
-          "src": "profiles/frontend/.claude/skills/impeccable/reference/visualize.md",
+          "src": "modules/frontend/.claude/skills/impeccable/reference/visualize.md",
           "dest": ".claude/skills/impeccable/reference/visualize.md",
           "mode": "copy"
         }
       ],
-      "settingsFragment": "profiles/frontend/.claude/settings.frontend.json",
-      "gates": "profiles/frontend/gates.md",
+      "settingsFragment": "modules/frontend/.claude/settings.frontend.json",
+      "gates": "modules/frontend/gates.md",
       "checks": [
         {
           "id": "frontend.impeccable-skill",
@@ -1057,7 +1192,7 @@
           "id": "frontend.impeccable-pinned",
           "kind": "file-equals",
           "path": ".claude/skills/impeccable/PINNED.md",
-          "src": "profiles/frontend/.claude/skills/impeccable/PINNED.md",
+          "src": "modules/frontend/.claude/skills/impeccable/PINNED.md",
           "why": "The pinned skill version must not drift unnoticed."
         },
         {

@@ -1,14 +1,19 @@
 // Pure planning of an init run: what to write, what to link, what conflicts.
 
+import { formatJson } from './format-json.ts';
 import { extractBlock } from './gates.ts';
-import type { Manifest, Profile } from './manifest.ts';
+import type { FileEntry, Manifest, Module } from './manifest.ts';
+import { mergePackageJson } from './package-json.ts';
 import { fillPlaceholders } from './placeholders.ts';
+import { renderCi } from './render-ci.ts';
 import { mergeSettings } from './settings.ts';
 import type { Settings } from './settings.ts';
+import { tasksOf } from './tasks.ts';
+import type { Tasks } from './tasks.ts';
 
 export interface InitInput {
   manifest: Manifest;
-  profiles: readonly string[];
+  modules: readonly string[];
   values: Readonly<Record<string, string>>;
   readSource: (path: string) => string;
   targetHas: (path: string) => boolean;
@@ -20,24 +25,38 @@ export interface InitPlan {
   conflicts: string[];
 }
 
-const SETTINGS_DEST = '.claude/settings.json';
-const GITIGNORE_DEST = '.gitignore';
+type ReadSource = InitInput['readSource'];
+
 const BASELINE_DEST = '.baseline.json';
 const SKILLS_PREFIX = '.agents/skills/';
 
+// Files built from the parts of several modules instead of one source.
+const COMPOSED: Record<string, (source: string, selected: readonly Module[], read: ReadSource) => string> = {
+  '.claude/settings.json': (source, selected, read) => {
+    const parts = selected.flatMap((m) => (m.settingsFragment === null ? [] : [read(m.settingsFragment)]));
+    const merged = parts.map((p) => JSON.parse(p) as Settings).reduce(mergeSettings, JSON.parse(source) as Settings);
+    return JSON.stringify(merged, null, 2) + '\n';
+  },
+  '.gitignore': (source, selected, read) =>
+    [source, ...selected.flatMap((m) => (m.gitignore === undefined ? [] : [read(m.gitignore)]))].join('\n'),
+  'package.json': (source, selected, read) =>
+    mergePackageJson(source, selected.flatMap((m) => (m.packageJson === undefined ? [] : [read(m.packageJson)]))),
+  '.github/workflows/ci.yml': (source, selected, read) => composeCi(source, selected, read),
+};
+
 export function planInit(input: InitInput): InitPlan {
-  const { manifest, profiles, targetHas } = input;
-  const selected = profiles.map((name) => profileOf(manifest, name));
-  const values = { ...input.values, ...gateValues(selected, input.readSource) };
-  const settings = mergedSettings(selected, input.readSource);
-  const ignored = selected.flatMap((p) => (p.gitignore === undefined ? [] : [input.readSource(p.gitignore)]));
-  const writes = selected.flatMap((profile) =>
-    profile.files.map((file) => {
-      const content = contentOf(file, values, manifest.placeholders, settings, input.readSource);
-      return { dest: file.dest, content: file.dest === GITIGNORE_DEST ? [content, ...ignored].join('\n') : content };
-    }),
+  const { manifest, modules, targetHas, readSource } = input;
+  const selected = modules.map((name) => moduleOf(manifest, name));
+  const tasks = tasksOf(selected);
+  const values = { ...input.values, ...valuesOf(selected, tasks, readSource) };
+  const writes = selected.flatMap((module) =>
+    module.files.map((file) => ({
+      dest: file.dest,
+      content: contentOf(file, selected, values, manifest.placeholders, readSource),
+    })),
   );
-  writes.push({ dest: BASELINE_DEST, content: baselineContent(manifest.version, profiles) });
+  const baseline = { version: manifest.version, modules, tasks, slots: manifest.slots };
+  writes.push({ dest: BASELINE_DEST, content: formatJson(baseline) });
   const conflicts = writes.filter((w) => targetHas(w.dest)).map((w) => w.dest);
   return {
     writes: writes.filter((w) => !conflicts.includes(w.dest)),
@@ -46,56 +65,44 @@ export function planInit(input: InitInput): InitPlan {
   };
 }
 
-function profileOf(manifest: Manifest, name: string): Profile {
-  const profile = manifest.profiles[name];
-  if (profile === undefined) throw new Error(`unknown profile: ${name}`);
-  return profile;
+function moduleOf(manifest: Manifest, name: string): Module {
+  const module = manifest.modules[name];
+  if (module === undefined) throw new Error(`unknown module: ${name}`);
+  return module;
 }
 
-function gateValues(
-  selected: readonly Profile[],
-  readSource: (path: string) => string,
-): Record<string, string> {
-  const documents = selected.flatMap((p) => (p.gates === undefined ? [] : [readSource(p.gates)]));
-  const joined = (block: 'GATES' | 'COMMANDS'): string =>
-    documents.map((doc) => extractBlock(doc, block)).filter((text) => text !== '').join('\n');
-  return { GATES: joined('GATES'), COMMANDS: joined('COMMANDS') };
-}
-
-function mergedSettings(
-  selected: readonly Profile[],
-  readSource: (path: string) => string,
-): string {
-  const [first, ...rest] = selected;
-  const core = JSON.parse(readSource(settingsSourceOf(first))) as Settings;
-  const fragments = rest.flatMap((p) => (p.settingsFragment === null ? [] : [p.settingsFragment]));
-  const merged = fragments.reduce(
-    (acc, path) => mergeSettings(acc, JSON.parse(readSource(path)) as Settings),
-    core,
-  );
-  return JSON.stringify(merged, null, 2) + '\n';
-}
-
-function settingsSourceOf(profile: Profile | undefined): string {
-  const entry = profile?.files.find((f) => f.dest === SETTINGS_DEST);
-  if (entry === undefined) throw new Error(`first profile has no ${SETTINGS_DEST} file`);
-  return entry.src;
+function valuesOf(selected: readonly Module[], tasks: Tasks, readSource: ReadSource): Record<string, string> {
+  const gates = selected.flatMap((m) => (m.gates === undefined ? [] : [extractBlock(readSource(m.gates), 'GATES')]));
+  const releases = selected.flatMap((m) => (m.release === undefined ? [] : [m.release]));
+  return {
+    GATES: gates.filter((text) => text !== '').join('\n'),
+    COMMANDS: Object.entries(tasks).map(([name, task]) => `- \`${name}\`: ${[task].flat().map((c) => `\`${c}\``).join(', ')}`).join('\n'),
+    VERSIONED_FILES: releases.map((r) => JSON.stringify(r.versionFile)).join(', '),
+    ...(releases[0] === undefined ? {} : { VERSION_COMMAND: releases[0].versionCommand }),
+  };
 }
 
 function contentOf(
-  file: { src: string; dest: string; mode: 'copy' | 'template' },
+  file: FileEntry,
+  selected: readonly Module[],
   values: Readonly<Record<string, string>>,
   names: readonly string[],
-  settings: string,
-  readSource: (path: string) => string,
+  readSource: ReadSource,
 ): string {
-  if (file.dest === SETTINGS_DEST) return settings;
   const source = readSource(file.src);
-  return file.mode === 'template' ? fillPlaceholders(source, values, names) : source;
+  const compose = Object.hasOwn(COMPOSED, file.dest) ? COMPOSED[file.dest] : undefined;
+  const content = compose === undefined ? source : compose(source, selected, readSource);
+  return file.mode === 'template' ? fillPlaceholders(content, values, names) : content;
 }
 
-function baselineContent(version: string, profiles: readonly string[]): string {
-  return JSON.stringify({ version, profiles }, null, 2) + '\n';
+function composeCi(skeleton: string, selected: readonly Module[], readSource: ReadSource): string {
+  const ecosystems = selected.flatMap(({ ci }) =>
+    ci?.name === undefined || ci.match === undefined
+      ? []
+      : [{ name: ci.name, match: ci.match, ...(ci.ignore === undefined ? {} : { ignore: ci.ignore }), job: readSource(ci.job) }],
+  );
+  const release = selected.find((m) => m.dimension === 'release')?.ci?.job;
+  return renderCi({ skeleton, ecosystems, ...(release === undefined ? {} : { release: readSource(release) }) });
 }
 
 function skillLinks(dests: readonly string[]): { path: string; target: string }[] {

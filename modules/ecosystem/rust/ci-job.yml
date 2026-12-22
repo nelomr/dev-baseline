@@ -1,0 +1,30 @@
+  rust:
+    {{CI_GATE}}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # TODO(human): install system packages or build artifacts the crates need, when any.
+      # The toolchain comes from rust-toolchain.toml; rustup installs it on first use.
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
+        with:
+          tool: cargo-nextest@0.9.152,cargo-deny@0.22.3
+          fallback: none
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo nextest run --workspace
+      - run: cargo deny check
+      - run: sh scripts/rs-file-lines.sh
+      - run: sh scripts/rs-domain-purity.sh
+      - run: sh scripts/rs-crate-graph.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: crate-graph
+          path: reports/crate-graph.mmd
+          retention-days: 7

@@ -4,16 +4,16 @@ description: Check this repository against the dev-baseline and bring it up to i
 ---
 
 The dev-baseline is a separate local checkout; ask the human for its path when you do not know
-it. It holds `baseline.json` (profiles, files, checks) and three tools: `tools/check.ts` reports which rules
+it. It holds `baseline.json` (modules, files, checks) and three tools: `tools/check.ts` reports which rules
 this repository fails, `tools/skills.ts` installs the OpenSpec skills, `tools/init.ts` starts new repositories.
 
 ## 1. Diagnose
 
-Run from this repository's root, with the profiles the repository uses (or none: they are read from
+Run from this repository's root, with the modules the repository uses (or none: they are read from
 `.baseline.json`, else `core`):
 
 ```bash
-node <dev-baseline>/tools/check.ts . --profiles <p1,p2> --run
+node <dev-baseline>/tools/check.ts . --modules <m1,m2> --run
 ```
 
 `--run` lets it download the pinned OpenSpec and compare the skills; without it that check is skipped.
@@ -37,6 +37,9 @@ each rule, the fix follows from its kind:
   `node <dev-baseline>/tools/skills.ts . --agents <claude,codex,antigravity>`: it rewrites those skills.
 - `json-includes` on `.claude/settings.json`: add the missing entries; never remove existing ones.
 - `text-includes`: add the missing text where it belongs (a CLAUDE.md section, a CI step, a script).
+- `task`: propose the command this repository already uses for that task, for the human to add to `tasks` in
+  `.baseline.json`. The same goes for a guard script or a hook the repository has in another form: its own command
+  (`tasks`) or path (`slots`) replaces the baseline's, if it does the same job.
 - `limit`: tighten the value to the baseline's; a stricter one already passes.
 - `max-lines`: move detail to an indexed doc and leave a one-line pointer.
 
@@ -50,7 +53,8 @@ with `review_by` at most 6 months after `date`.
 
 Apply the tasks through the usual flow of `docs/process/orchestration.md`, then re-run the check until
 it reports no failures. `.baseline.json` is the human's file (agents are denied editing it): give them
-its content to paste, with the dev-baseline `version`, the profiles used and the agreed waivers. Report
+its content to paste, with the dev-baseline `version`, the modules used, its `tasks` and `slots`,
+and the agreed waivers. Report
 the check output before and after.
 
 Never weaken a gate to pass a check, never edit the dev-baseline from here, and never delete or

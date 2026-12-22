@@ -1,12 +1,14 @@
 // Manifest types (baseline.json shape) and the typed errors raised while reading it.
-// STUB: types and error classes only; the tests agent drives the behavior.
 
 export interface CheckBase {
   id: string;
   why: string;
+  // A path in the target, or `slot:<name>` for one the project may move (`.baseline.json` `slots`).
   path: string;
   // The check runs only when this file exists in the target; otherwise it is skipped.
   applies?: { exists: string };
+  // Skipped when the project declares its own command for this task in `.baseline.json`.
+  unlessTask?: string;
 }
 
 export interface FileExistsCheck extends CheckBase {
@@ -50,6 +52,12 @@ export interface OpenspecDriftCheck extends CheckBase {
   kind: 'openspec-drift';
 }
 
+// The project declares a command for this task.
+export interface TaskCheck extends CheckBase {
+  kind: 'task';
+  name: string;
+}
+
 export type Check =
   | FileExistsCheck
   | FileEqualsCheck
@@ -58,7 +66,8 @@ export type Check =
   | MaxLinesCheck
   | AbsentCheck
   | LimitCheck
-  | OpenspecDriftCheck;
+  | OpenspecDriftCheck
+  | TaskCheck;
 
 export interface FileEntry {
   src: string;
@@ -66,13 +75,24 @@ export interface FileEntry {
   mode: 'copy' | 'template';
 }
 
-export interface Profile {
+export interface Module {
+  // core, ecosystem, ci, release, frontend...
+  dimension: string;
   requires: string[];
+  // Dimensions that need at least one chosen module.
+  needs?: string[];
   files: FileEntry[];
   settingsFragment: string | null;
   gates?: string;
-  // Lines this profile adds to the core .gitignore.
+  // Lines this module adds to the core .gitignore.
   gitignore?: string;
+  // JSON merged into package.json.
+  packageJson?: string;
+  tasks?: Record<string, string>;
+  // Ecosystems: the CI job and the paths that need it. Release modules: the release jobs.
+  ci?: { job: string; name?: string; match?: string; ignore?: string };
+  // Ecosystems: the file that carries the version and the command that prints it.
+  release?: { versionFile: string; versionCommand: string };
   checks: Check[];
 }
 
@@ -81,13 +101,22 @@ export interface Manifest {
   // The exact OpenSpec CLI version, and the repository that holds `presets/` and `schemas/`.
   openspec: { version: string; presets: string };
   placeholders: string[];
-  profiles: Record<string, Profile>;
+  slots: Record<string, string>;
+  aliases: Record<string, string[]>;
+  modules: Record<string, Module>;
 }
 
-export class UnknownProfileError extends Error {
+export class UnknownModuleError extends Error {
   constructor(message: string) {
     super(message);
-    this.name = 'UnknownProfileError';
+    this.name = 'UnknownModuleError';
+  }
+}
+
+export class IncompatibleModulesError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'IncompatibleModulesError';
   }
 }
 

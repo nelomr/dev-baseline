@@ -216,15 +216,50 @@ test('openspec-drift: skipped when no command may run', () => {
 });
 
 test('openspec-drift: judges the report of the dry run', () => {
-  const clean = runChecks([drift], withConfig, noSource, () => '{"changes":[],"failures":[]}');
+  const clean = runChecks([drift], withConfig, noSource, { dryRun: () => '{"changes":[],"failures":[]}' });
   assert.deepEqual(clean, [{ id: 'drift', ok: true, detail: '' }]);
-  const dirty = runChecks([drift], withConfig, noSource, () => '');
+  const dirty = runChecks([drift], withConfig, noSource, { dryRun: () => '' });
   assert.deepEqual(dirty, [{ id: 'drift', ok: false, detail: 'openspec gave no readable report' }]);
 });
 
 test('openspec-drift: a repo without its config fails and runs nothing', () => {
   const run = (): string => assert.fail('must not run');
-  assert.deepEqual(runChecks([drift], () => undefined, noSource, run), [
+  assert.deepEqual(runChecks([drift], () => undefined, noSource, { dryRun: run }), [
     { id: 'drift', ok: false, detail: 'openspec/config.yaml is missing' },
   ]);
+});
+
+const contract = { tasks: { leaks: 'sh scripts/leaks.sh' }, slots: { 'hooks.pre-commit': '.githooks/pre-commit' } };
+const withBaseline = (files: Record<string, string>, baseline: unknown) =>
+  readerOf({ ...files, '.baseline.json': JSON.stringify(baseline) });
+
+test('task: passes when declared as a command or a list of commands', () => {
+  const check: Check = { ...base, id: 't', kind: 'task', path: '.baseline.json', name: 'leaks' };
+  const verdict = (baseline: unknown) => runChecks([check], withBaseline({}, baseline), noSource)[0];
+  assert.equal(verdict({ tasks: { leaks: 'x' } })?.ok, true);
+  assert.equal(verdict({ tasks: { leaks: ['x', 'y'] } })?.ok, true);
+  for (const tasks of [undefined, null, {}, { leaks: '' }, { leaks: ' ' }, { leaks: [] }, { leaks: ['x', ''] }, { leaks: 3 }]) {
+    assert.deepEqual(verdict({ tasks }), { id: 't', ok: false, detail: '.baseline.json declares no task "leaks"' });
+  }
+  assert.equal(runChecks([check], readerOf({}), noSource)[0]?.ok, false);
+  assert.equal(runChecks([check], readerOf({ '.baseline.json': '{' }), noSource)[0]?.ok, false);
+});
+
+test('unlessTask: skipped only when the project declares another command', () => {
+  const check: Check = { ...base, id: 'l', kind: 'file-equals', path: 'scripts/leaks.sh', src: 's', unlessTask: 'leaks' };
+  const run = (tasks: unknown) =>
+    runChecks([check], withBaseline({ 'scripts/leaks.sh': 'edited' }, { tasks }), sourceOf({ s: 'original' }), { contract })[0];
+  assert.deepEqual(run({ leaks: 'pnpm leaks' }), { id: 'l', ok: true, skipped: true, detail: 'the project runs its own leaks: pnpm leaks' });
+  for (const tasks of [{ leaks: 'sh scripts/leaks.sh' }, {}, { leaks: '' }, undefined]) assert.equal(run(tasks)?.ok, false);
+});
+
+test('slot: reads the declared path, else the default one', () => {
+  const check: Check = { ...base, id: 'h', kind: 'text-includes', path: 'slot:hooks.pre-commit', values: ['gitleaks'] };
+  const run = (files: Record<string, string>, slots?: unknown) =>
+    runChecks([check], withBaseline(files, { slots }), noSource, { contract })[0];
+  assert.equal(run({ '.githooks/pre-commit': 'gitleaks' })?.ok, true);
+  assert.equal(run({ '.husky/pre-commit': 'gitleaks' }, { 'hooks.pre-commit': '.husky/pre-commit' })?.ok, true);
+  assert.deepEqual(run({ '.githooks/pre-commit': 'gitleaks' }, { 'hooks.pre-commit': 'lefthook.yml' }), {
+    id: 'h', ok: false, detail: 'lefthook.yml is missing',
+  });
 });

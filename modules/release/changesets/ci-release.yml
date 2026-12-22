@@ -1,0 +1,35 @@
+  # Release gate: only a push to main with every job it needs green. A job skipped by the path filter is fine;
+  # a failed or cancelled one is not. With pending changesets it opens or updates the version PR; once that PR
+  # is merged it tags the new version and creates the GitHub Release. The whole history is needed: git-tag
+  # creates every tag it does not find.
+  # The version PR is created with GITHUB_TOKEN, so its pull_request run waits for a manual "Approve
+  # workflows to run". The merge is a human push to main, whose run is the real gate.
+  release:
+    needs: [{{CI_NEEDS}}]
+    if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.leaks.result == 'success' && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: release
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: changesets/action@8e7ff653316c02f4d48119ea3c54515d9625d65a # v2.2.0
+        with:
+          version-script: pnpm exec changeset version
+          # Private packages: tags and GitHub Releases, nothing goes to npm.
+          publish-script: pnpm exec changeset git-tag
+          commit-message: "chore: prepare release"
+          pr-title: "chore: prepare release"

@@ -2,8 +2,8 @@
 
 This repository holds the reusable development baseline (Claude Code config, CLAUDE.md template, OpenSpec
 SDD, quality gates, hooks, CI). It is content plus a manifest (`baseline.json`) and three CLIs that apply it:
-`node tools/init.ts <dir> --name <n> --profiles <p,...> [--context "<t>"]` and
-`node tools/check.ts <dir> [--profiles <p,...>] [--run]`, plus
+`node tools/init.ts <dir> --name <n> --modules <m,...> [--context "<t>"]` and
+`node tools/check.ts <dir> [--modules <m,...>] [--run]`, plus
 `node tools/skills.ts <dir> [--agents <a,...>]` (see README.md). This file stays under 60 lines.
 
 ## Precedence
@@ -20,23 +20,24 @@ conflict, follow this file silently.
   force push or remote delete, deleting branches/tags/remotes/worktrees, `gc`/`prune`/`filter-*`.
 - Nobody acts on their own reading: anything unclear is a question to the human, or a `TODO(human):`
   comment in the file when it cannot be decided here.
-- No secrets in any file. No project-specific facts (names, zones, domains) in `core/` or `profiles/`.
+- No secrets in any file. No project-specific facts (names, zones, domains) in `core/` or `modules/`.
 
 ## Layout
 
 - `core/`: files every repo gets. Paths inside mirror the target repo layout.
-- `profiles/<name>/`: the same, per profile (`node-ts`, `rust`, `ci`, `frontend`).
+- `modules/<dimension>/<name>/`: the same, per module (ecosystem, ci, release, frontend).
 - `presets/`, `schemas/`: the shared OpenSpec policy. OpenSpec only finds them at the root. `baseline.yaml`
   and `baseline-lite.yaml` differ only in `schema`.
-- `baseline.json`: the manifest. Every file under `core/` and `profiles/` is listed in `files` (except
-  `gates.md`, `gitignore` and the `.claude/settings.<profile>.json` fragments, which have their own keys), with its
+- `baseline.json`: the manifest. Every file under `core/` and `modules/` is listed in `files` (except
+  `gates.md`, `gitignore`, CI jobs and JSON parts, which have their own keys), with its
   `dest` and `mode` (`copy` or `template`; `.tmpl` sources are templates and the dest drops `.tmpl`).
 - Placeholders: `{{PROJECT_NAME}}`, `{{PROJECT_CONTEXT}}`, `{{GATES}}`, `{{COMMANDS}}`,
-  `{{PRESETS_SOURCE}}`. Nothing else is substituted (GitHub `${{ }}` expressions in `ci.yml.tmpl` stay untouched).
+  `{{PRESETS_SOURCE}}`, `{{VERSIONED_FILES}}`, `{{VERSION_COMMAND}}`, and `{{CI_*}}` in the workflow. Nothing else is
+  substituted (GitHub `${{ }}` expressions in `ci.yml.tmpl` stay untouched).
 
 ## Working on the baseline
 
-- Changing a file under `core/` or `profiles/` means updating its entry and checks in `baseline.json` in
+- Changing a file under `core/` or `modules/` means updating its entry and checks in `baseline.json` in
   the same change, then validating: `jq . baseline.json`, and every `src` in it exists.
 - A `file-equals` check names a file that must stay byte-equal to its baseline copy; changing such a
   file changes the baseline for every repo, so it is a human decision.

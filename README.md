@@ -16,12 +16,12 @@
 ![Conventional Commits](https://img.shields.io/badge/Conventional%20Commits-1.0.0-fe5196?style=flat-square)
 ![Last commit](https://img.shields.io/github/last-commit/nelomr/dev-baseline?style=flat-square)
 
-[What it solves](#what-it-solves) | [Quick start](#quick-start) | [Profiles](#profiles) | [Checking a repo](#checking-a-repo) | [OpenSpec](#openspec) | [Waivers](#waivers) | [How it works](#how-it-works) | [Development](#development) | [Status](#status) | [Licence](#licence)
+[What it solves](#what-it-solves) | [Quick start](#quick-start) | [Modules](#modules) | [Checking a repo](#checking-a-repo) | [OpenSpec](#openspec) | [Waivers](#waivers) | [How it works](#how-it-works) | [Development](#development) | [Status](#status) | [Licence](#licence)
 
 </div>
 
 > [!IMPORTANT]
-> Versions are 0.x: check ids, profiles and file layout may change in a minor release. Today the agent
+> Versions are 0.x: check ids, modules and file layout may change in a minor release. Today the agent
 > configuration targets Claude Code. See [Status](#status).
 
 ## What it solves
@@ -55,7 +55,7 @@ cd dev-baseline
 Start a new repository:
 
 ```bash
-node tools/init.ts ../my-app --name my-app --profiles node-ts,ci --context "What the project is"
+node tools/init.ts ../my-app --name my-app --modules node-ts,github,knope --context "What the project is"
 ```
 
 Then install its OpenSpec skills, for the agents you use:
@@ -67,7 +67,7 @@ node tools/skills.ts ../my-app --agents claude,codex,antigravity
 Or check a repository you already have:
 
 ```bash
-node tools/check.ts ../my-app --profiles node-ts,ci
+node tools/check.ts ../my-app --modules node-ts,github,knope
 ```
 
 `init` plans everything first. If any destination already exists it lists the conflicts and writes nothing.
@@ -75,17 +75,22 @@ Afterwards it prints the next steps: turn the git hooks on, install the skills, 
 markers, which are decisions only the project can make. A new Node repository has no test yet, so `vp test`
 fails until the first one.
 
-## Profiles
+## Modules
 
-`core` is always included, and each profile brings in the ones it requires.
+`core` is always included, and each module brings in the ones it requires.
 
-| Profile    | Requires  | What it adds                                                                                         |
-| ---------- | --------- | ---------------------------------------------------------------------------------------------------- |
-| `core`     | none      | Working agreement, agent permissions and post-edit hook, OpenSpec, git hooks, leak and suppression guards |
-| `node-ts`  | `core`    | Strict TypeScript config, complexity and size limits, security lint rules, Stryker mutation testing   |
-| `rust`     | `core`    | Clippy, rustfmt, cargo-deny, cargo-mutants, domain purity and file size guards, a conventions skill   |
-| `ci`       | `node-ts` | GitHub Actions workflow with path-aware jobs, leak scan and version PRs through Knope                 |
-| `frontend` | `node-ts` | A pinned design skill and a UX and accessibility baseline                                             |
+| Module       | Kind      | What it adds                                                                                       |
+| ------------ | --------- | -------------------------------------------------------------------------------------------------- |
+| `core`       |           | Working agreement, agent permissions and post-edit hook, OpenSpec, git hooks, leak and suppression guards |
+| `node-ts`    | Ecosystem | Strict TypeScript config, complexity and size limits, security lint rules, Stryker mutation testing |
+| `rust`       | Ecosystem | Clippy, rustfmt, cargo-deny, cargo-mutants, domain purity and file size guards, a conventions skill |
+| `github`     | CI        | One GitHub Actions workflow with a job per ecosystem, plus the guards, which never skip            |
+| `knope`      | Release   | Version PR, tags and GitHub Releases with Knope; needs an ecosystem                                 |
+| `changesets` | Release   | The same with Changesets; requires `node-ts`                                                       |
+| `frontend`   | Frontend  | A pinned design skill and a UX and accessibility baseline; requires `node-ts`                       |
+
+Pick any ecosystems and at most one release module. With two ecosystems the workflow also decides which jobs the
+changed paths need; with one, everything always runs.
 
 <details>
 <summary><b>What the generated repository contains</b></summary>
@@ -94,27 +99,27 @@ fails until the first one.
 | Path                                | Purpose                                                                    |
 | ----------------------------------- | -------------------------------------------------------------------------- |
 | `CLAUDE.md`                         | The working agreement agents read first; project sections are left to fill |
-| `.claude/settings.json`             | Permissions and the post-edit hook, merged from the chosen profiles        |
+| `.claude/settings.json`             | Permissions and the post-edit hook, merged from the chosen modules         |
 | `.claude/hooks/quality-gate.sh`     | Lints each file an agent edits and returns the findings to it              |
 | `.agents/skills/`                   | OpenSpec skills, once `tools/skills.ts` installs them                      |
 | `openspec/`                         | OpenSpec config, linked to the shared presets, and the main specs folder   |
 | `docs/process/`                     | How work is delegated, and the standing working rules                      |
 | `scripts/`                          | Post-edit check, leak scan and lint-suppression guard, in shell            |
 | `.githooks/`                        | `pre-commit`, `commit-msg` and `pre-push` hooks                            |
-| `.baseline.json`                    | The baseline version, the profiles in use and the waivers                  |
+| `.baseline.json`                    | The baseline version, the modules in use, the tasks, slots and waivers     |
 
 </details>
 
 ## Checking a repo
 
-`check` only reads the target. Profiles come from `--profiles`, else from its `.baseline.json`, else `core`.
-An excerpt from a repository with a 500-line limit, a loosened parameter limit and its own release tool:
+`check` only reads the target. Modules come from `--modules`, else from its `.baseline.json`, else `core`.
+An excerpt from a repository with a 500-line limit, a loosened parameter limit and a waiver:
 
 ```text
 PASS node-ts.lint-limits.max-lines
 FAIL node-ts.lint-limits.max-params: vite.config.ts has 7, max 5 (why: Size and complexity limits are never weakened.)
-WAIVED ci.knope: releases use changesets
-53 passed, 1 failed, 2 waived, 1 skipped (baseline 0.4.0, target baseline 0.4.0)
+WAIVED node-ts.stryker: no mutation testing until the first release
+53 passed, 1 failed, 1 waived, 1 skipped (baseline 0.5.0, target baseline 0.5.0)
 ```
 
 | Result   | Meaning                                                              | Exit code |
@@ -142,13 +147,31 @@ A project adds its own `context`, `rules` and `operations` in the same file, nev
 `openspec preset update` moves the link to the latest policy and shows what changed. OpenSpec downloads the
 presets from GitHub the first time a machine uses each commit, and stops if it cannot.
 
-## Moving a repository to 0.4
+## Tasks and slots
 
-There is no upgrade command yet. `check` lists what changed: the git hooks moved from `.vite-hooks/` to
-`.githooks/`, and the guards in `scripts/` went from TypeScript to shell. Copy the new files, update the
-`prepare`, `leaks` and `suppressions` scripts of `package.json` and the CI steps, and remove the old files.
-Renamed checks: `core.commitlint` is `node-ts.commitlint`, `core.gitignore-node` is `node-ts.gitignore`, and
-`core.lint-suppressions-find` is gone. A waiver that names an old id fails.
+`.baseline.json` maps neutral task names to the project's commands, and its git hooks to their paths. `init` fills
+it from the chosen modules, and the rules name tasks, never tools.
+
+```json
+"tasks": { "check": "pnpm exec vp check", "test": "pnpm exec vp test", "leaks": "pnpm leaks" },
+"slots": { "hooks.pre-commit": ".husky/pre-commit" }
+```
+
+A project that declares its own command for `leaks`, `suppressions` or `commit-message` does not need the
+baseline's script: that check reports `SKIP` and names the command. While the baseline's command is declared, the
+script must match. `check` never runs these commands.
+
+## Moving to a newer version
+
+There is no upgrade command yet: `check` lists what is missing. Copy the new files and remove the old ones. A
+waiver that names a removed or renamed check fails.
+
+- **0.5**: `profiles` in `.baseline.json` is now `modules` (the old name is still read, and `ci` means `github` and
+  `knope`). Add `tasks` and `slots`. `ci.*` checks are now `github.*` and `knope.*`; `ci.changes-job` is gone.
+- **0.4**: git hooks moved from `.vite-hooks/` to `.githooks/`, and the guards in `scripts/` went from TypeScript to
+  shell. Update the `prepare`, `leaks` and `suppressions` scripts of `package.json` and the CI steps.
+  `core.commitlint` is `node-ts.commitlint`, `core.gitignore-node` is `node-ts.gitignore`, and
+  `core.lint-suppressions-find` is gone.
 
 ## Waivers
 
@@ -158,8 +181,8 @@ deny agents editing that file.
 ```json
 "waivers": [
   {
-    "policy": "ci.knope",
-    "reason": "releases use changesets",
+    "policy": "node-ts.stryker",
+    "reason": "no mutation testing until the first release",
     "owner": "human",
     "date": "2026-12-22",
     "review_by": "2027-06-22"
@@ -174,16 +197,16 @@ is not `human`, `date` is in the future, or `review_by` has passed or is more th
 
 ```mermaid
 flowchart LR
-    M["baseline.json<br/>profiles, files, checks"] --> I["init"]
+    M["baseline.json<br/>modules, files, checks"] --> I["init"]
     M --> C["check"]
-    F["core/ and profiles/"] --> I
+    F["core/ and modules/"] --> I
     I -->|"copies and renders"| R["Target repository"]
     R -->|"read only"| C
     C --> O["PASS, SKIP, WAIVED, FAIL"]
     H["Human"] -->|"waivers"| R
 ```
 
-[`baseline.json`](baseline.json) is the manifest. Each profile lists its `requires`, its `files` (`copy` or
+[`baseline.json`](baseline.json) is the manifest. Each module lists its `requires`, its `files` (`copy` or
 `template`), an optional settings fragment, its gate text and its `checks`.
 
 | Check kind      | Passes when                                                              |
@@ -195,6 +218,7 @@ flowchart LR
 | `max-lines`     | The file has at most that many lines                                     |
 | `limit`         | The first number matched by `extract` is within `max` or `min`           |
 | `absent`        | The file does not exist                                                  |
+| `task`          | `.baseline.json` declares a command for that task                        |
 | `openspec-drift` | OpenSpec has nothing to change in its skills (only with `--run`)        |
 
 Every check says `why` it exists. Any of them can add `applies: { "exists": "<file>" }` to run only where that
@@ -205,7 +229,7 @@ file is present.
 ```text
 baseline.json      the manifest
 core/              files every repository gets; paths mirror the target
-profiles/          the same, per profile
+modules/           the same, per module, grouped by kind
 presets/, schemas/ the shared OpenSpec policy, linked by commit; OpenSpec needs them at the root
 tools/             init, check and skills; pure logic in tools/lib, unit tests in tools/tests
 fixtures/          end-to-end tests that run the tools on throwaway repositories
@@ -226,7 +250,7 @@ npm run test:skills
 `init` links the presets at their last commit on `origin/main`, so it refuses to run while `presets/` or
 `schemas/` have unpublished changes. `--presets <dir>` links a local folder instead.
 
-A change to a file under `core/` or `profiles/` updates its entry and checks in `baseline.json` in the same
+A change to a file under `core/` or `modules/` updates its entry and checks in `baseline.json` in the same
 change. [CLAUDE.md](CLAUDE.md) holds the rules for working on this repository.
 
 **Releases.** `version` in `baseline.json` is the only version. Raise it in the change you want to release:
@@ -242,7 +266,7 @@ once `main` is green, CI tags that commit as `v<version>` and publishes the GitH
 | Claude Code configuration                         | Available |
 | Codex and Antigravity, from a single `AGENTS.md`  | Planned   |
 | Rust repositories without Node                    | Available |
-| CI and releases without the Node profile          | Planned   |
+| CI and releases for any ecosystem                 | Available |
 | Upgrading a repository to a newer baseline        | Planned   |
 
 ## Licence

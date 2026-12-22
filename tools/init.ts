@@ -1,4 +1,4 @@
-// CLI: node tools/init.ts <target-dir> --name <name> --profiles <p1,p2> [--context "<text>"] [--presets <dir>]
+// CLI: node tools/init.ts <target-dir> --name <name> --modules <m1,m2> [--context "<text>"] [--presets <dir>]
 // Assembly only: argument parsing, filesystem I/O and printing. Logic lives in tools/lib.
 
 import { spawnSync } from 'node:child_process';
@@ -6,20 +6,23 @@ import { existsSync, lstatSync, mkdirSync, readFileSync, statSync, symlinkSync, 
 import { dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import type { Manifest } from './lib/manifest.ts';
+import { resolveModules } from './lib/modules.ts';
 import { planInit } from './lib/plan-init.ts';
 import type { InitPlan } from './lib/plan-init.ts';
+import { orExit } from './or-exit.ts';
 import { folderSource, repoSource } from './lib/presets.ts';
-import { resolveProfiles } from './lib/profiles.ts';
 
 const root = resolve(import.meta.dirname, '..');
 const defaultContext = 'TODO(human): describe the project in a few lines.';
 const usage =
-  'usage: node tools/init.ts <target-dir> --name <project-name> --profiles <p1,p2,...> [--context "<text>"] [--presets <dir>]';
+  'usage: node tools/init.ts <target-dir> --name <project-name> --modules <m1,m2,...> [--context "<text>"] [--presets <dir>]';
 
 const { values: flags, positionals } = parseArgs({
   allowPositionals: true,
   options: {
     name: { type: 'string' },
+    modules: { type: 'string' },
+    // The name of --modules before 0.5.
     profiles: { type: 'string' },
     context: { type: 'string' },
     // Links the presets from a local folder instead of GitHub: for tests and work offline.
@@ -27,18 +30,18 @@ const { values: flags, positionals } = parseArgs({
   },
 });
 const targetArg = positionals[0];
-if (targetArg === undefined || flags.name === undefined || flags.profiles === undefined) {
+const chosen = flags.modules ?? flags.profiles;
+if (targetArg === undefined || flags.name === undefined || chosen === undefined) {
   console.error(usage);
   process.exit(2);
 }
 const target = resolve(targetArg);
 
 const manifest = JSON.parse(readFileSync(join(root, 'baseline.json'), 'utf8')) as Manifest;
-const requested = ['core', ...flags.profiles.split(',').filter((p) => p !== '')];
-const profiles = resolveProfiles(manifest, requested);
+const modules = orExit(() => resolveModules(manifest, chosen.split(',').filter((name) => name !== '')));
 const plan = planInit({
   manifest,
-  profiles,
+  modules,
   values: {
     PROJECT_NAME: flags.name,
     PROJECT_CONTEXT: flags.context ?? defaultContext,
@@ -89,7 +92,7 @@ function pathExists(path: string): boolean {
 }
 
 function sourceModeOf(dest: string): number | undefined {
-  const entries = Object.values(manifest.profiles).flatMap((p) => p.files);
+  const entries = Object.values(manifest.modules).flatMap((m) => m.files);
   const entry = entries.find((f) => f.dest === dest);
   if (entry === undefined || entry.mode !== 'copy') return undefined;
   return statSync(join(root, entry.src)).mode & 0o777;
@@ -111,7 +114,7 @@ function apply(toWrite: InitPlan): void {
 
 function report(done: InitPlan): void {
   console.log(`Initialised ${target}`);
-  console.log(`  profiles: ${profiles.join(', ')}`);
+  console.log(`  modules: ${modules.join(', ')}`);
   console.log(`  files written: ${done.writes.length}`);
   console.log(`  links created: ${done.links.length}`);
   console.log('Next steps:');

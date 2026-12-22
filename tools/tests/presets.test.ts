@@ -31,13 +31,13 @@ test('guard: both presets hold the same policy and differ only in the schema', (
 
 test('guard: the node-ts template pins the OpenSpec version of the manifest', () => {
   const manifest = JSON.parse(read('baseline.json')) as Manifest;
-  const template = JSON.parse(read('profiles/node-ts/package.json.tmpl')) as { devDependencies: Record<string, string> };
+  const template = JSON.parse(read('modules/ecosystem/node-ts/package.json.tmpl')) as { devDependencies: Record<string, string> };
   assert.equal(template.devDependencies['@fission-ai/openspec'], manifest.openspec.version);
 });
 
 test('guard: every source in the manifest exists and no OpenSpec skill is bundled', () => {
   const manifest = JSON.parse(read('baseline.json')) as Manifest;
-  const files = Object.values(manifest.profiles).flatMap((p) => p.files.map((f) => f.src));
+  const files = Object.values(manifest.modules).flatMap((m) => m.files.map((f) => f.src));
   assert.deepEqual(files.filter((src) => !existsSync(join(root, src))), []);
   assert.deepEqual(files.filter((src) => src.includes('skills/openspec')), []);
   assert.equal(existsSync(join(root, 'core/.agents')), false);
