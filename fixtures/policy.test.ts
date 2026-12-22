@@ -32,7 +32,7 @@ test('commands: denied and asked for, also in chains, wrappers and nested shells
     ['deny', 'x=`ls` git stash'],
     ['deny', 'cat <<-EOF\n\tx\n\tEOF\ngit stash'],
     ['deny', 'echo a#b; git stash'],
-    ['', 'echo "`ls`; git stash"'],
+    ['', 'echo "`ls`; git stash; x"'],
     ['', 'echo "`ls` git stash"'],
     ['deny', '(cd a; git stash)'],
     ['deny', 'bash -c "echo $(echo "a"); git stash"'],
