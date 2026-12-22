@@ -1,4 +1,4 @@
-# Limits mirror the TS gates (CLAUDE.md, "Quality gates"). File length has no clippy lint:
+# Limits mirror the TS gates (AGENTS.md, "Quality gates"). File length has no clippy lint:
 # scripts/rs-file-lines.sh enforces 600 code lines per .rs file.
 cognitive-complexity-threshold = 8
 too-many-lines-threshold = 60

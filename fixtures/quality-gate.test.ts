@@ -28,7 +28,7 @@ const edit = (box: Sandbox, path: string, env: Record<string, string> = {}) =>
 test('rust-no-node: init leaves no JavaScript or TypeScript and names no Node command', (t) => {
   const box = rustRepo(t);
   assert.deepEqual(globSync('**/*.{ts,mts,js,mjs,cjs}', { cwd: box.dir }), []);
-  const found = box.run(join(box.bin, 'grep'), ['-rnE', 'pnpm|vp (check|test|staged)|node scripts|node_modules/', 'CLAUDE.md', 'docs', '.gitignore', '.claude/skills', 'openspec']);
+  const found = box.run(join(box.bin, 'grep'), ['-rnE', 'pnpm|vp (check|test|staged)|node scripts|node_modules/', 'CLAUDE.md', 'AGENTS.md', 'docs', '.gitignore', '.agents/skills', 'openspec']);
   assert.equal(found.stdout, '');
 });
 

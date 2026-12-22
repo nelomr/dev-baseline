@@ -1,5 +1,5 @@
 {
-  "version": "0.5.0",
+  "version": "0.6.0",
   "openspec": {
     "version": "2.4.2",
     "presets": "https://github.com/nelomr/dev-baseline"
@@ -11,7 +11,9 @@
     "COMMANDS",
     "PRESETS_SOURCE",
     "VERSIONED_FILES",
-    "VERSION_COMMAND"
+    "VERSION_COMMAND",
+    "OWNER_RULES",
+    "BASELINE_REPO"
   ],
   "slots": {
     "hooks.pre-commit": ".githooks/pre-commit",
@@ -30,18 +32,8 @@
       "requires": [],
       "files": [
         {
-          "src": "core/.claude/hooks/quality-gate.sh",
-          "dest": ".claude/hooks/quality-gate.sh",
-          "mode": "copy"
-        },
-        {
-          "src": "core/.claude/settings.json",
-          "dest": ".claude/settings.json",
-          "mode": "copy"
-        },
-        {
-          "src": "core/.claude/skills/baseline-adopt/SKILL.md",
-          "dest": ".claude/skills/baseline-adopt/SKILL.md",
+          "src": "core/.agents/skills/baseline-adopt/SKILL.md",
+          "dest": ".agents/skills/baseline-adopt/SKILL.md",
           "mode": "copy"
         },
         {
@@ -75,18 +67,13 @@
           "mode": "copy"
         },
         {
-          "src": "core/CLAUDE.md.tmpl",
-          "dest": "CLAUDE.md",
+          "src": "core/AGENTS.md.tmpl",
+          "dest": "AGENTS.md",
           "mode": "template"
         },
         {
           "src": "core/docs/process/orchestration.md",
           "dest": "docs/process/orchestration.md",
-          "mode": "copy"
-        },
-        {
-          "src": "core/docs/process/working-agreements.md",
-          "dest": "docs/process/working-agreements.md",
           "mode": "copy"
         },
         {
@@ -97,6 +84,16 @@
         {
           "src": "core/openspec/specs/.gitkeep",
           "dest": "openspec/specs/.gitkeep",
+          "mode": "copy"
+        },
+        {
+          "src": "core/scripts/agent-policy.json",
+          "dest": "scripts/agent-policy.json",
+          "mode": "copy"
+        },
+        {
+          "src": "core/scripts/agent-policy.sh",
+          "dest": "scripts/agent-policy.sh",
           "mode": "copy"
         },
         {
@@ -128,49 +125,166 @@
       },
       "checks": [
         {
-          "id": "core.claude-md",
+          "id": "core.agents-md",
           "kind": "file-exists",
-          "path": "CLAUDE.md",
-          "why": "Every repo carries the working agreement that agents read first."
+          "path": "AGENTS.md",
+          "why": "Every coding agent reads one working agreement."
         },
         {
-          "id": "core.claude-md-max-lines",
+          "id": "core.agents-md.max-lines",
           "kind": "max-lines",
-          "path": "CLAUDE.md",
+          "path": "AGENTS.md",
           "max": 180,
-          "why": "CLAUDE.md stays short; detail moves to indexed docs read on demand."
+          "why": "A long file is skimmed: detail goes to documents read on demand."
         },
         {
-          "id": "core.claude-md-sections",
-          "kind": "text-includes",
-          "path": "CLAUDE.md",
-          "values": [
-            "## 0. Precedence",
-            "## 5. Quality gates (never weaken)",
-            "## 6. TDD and mutation testing",
-            "## 7. Definition of done, git and CI",
-            "## 8. Scope discipline"
-          ],
-          "why": "The fixed sections of the baseline must stay present and numbered."
+          "id": "core.agents-md.max-bytes",
+          "kind": "max-bytes",
+          "path": "AGENTS.md",
+          "max": 24000,
+          "why": "Antigravity cuts instruction files at 24,000 bytes, and Codex stops at 32 KiB in all."
         },
         {
-          "id": "core.claude-md-rules",
-          "kind": "text-includes",
-          "path": "CLAUDE.md",
+          "id": "core.agents-md.precedence",
+          "kind": "block",
+          "path": "AGENTS.md",
+          "src": "core/AGENTS.md.tmpl",
+          "block": "precedence",
+          "why": "The repository's rules win over personal and default instructions."
+        },
+        {
+          "id": "core.agents-md.commands",
+          "kind": "block",
+          "path": "AGENTS.md",
+          "src": "core/AGENTS.md.tmpl",
+          "block": "commands",
+          "why": "Agents run the tasks the project declares."
+        },
+        {
+          "id": "core.agents-md.gates",
+          "kind": "block",
+          "path": "AGENTS.md",
+          "src": "core/AGENTS.md.tmpl",
+          "block": "gates",
+          "why": "Quality gates are never weakened."
+        },
+        {
+          "id": "core.agents-md.tdd",
+          "kind": "block",
+          "path": "AGENTS.md",
+          "src": "core/AGENTS.md.tmpl",
+          "block": "tdd",
+          "why": "Tests come first and mutation testing guards critical code."
+        },
+        {
+          "id": "core.agents-md.done",
+          "kind": "block",
+          "path": "AGENTS.md",
+          "src": "core/AGENTS.md.tmpl",
+          "block": "done",
+          "why": "Done, git and CI mean the same for every agent."
+        },
+        {
+          "id": "core.agents-md.scope",
+          "kind": "block",
+          "path": "AGENTS.md",
+          "src": "core/AGENTS.md.tmpl",
+          "block": "scope",
+          "why": "Agents work inside the scope they were given and ask on any gap."
+        },
+        {
+          "id": "core.policy-script",
+          "kind": "file-equals",
+          "path": "scripts/agent-policy.sh",
+          "src": "core/scripts/agent-policy.sh",
+          "severity": "critical",
+          "why": "The hooks of every agent decide with this script."
+        },
+        {
+          "id": "core.policy-deny",
+          "kind": "json-includes",
+          "path": "scripts/agent-policy.json",
+          "pointer": "/commands/deny",
           "values": [
-            "SDD = OpenSpec only",
-            "NO `Co-Authored-By`",
-            "Agents never `git commit`/`push`",
-            "`git stash` (and pop/apply/drop) is forbidden",
-            "Reply to the user in Spanish (castellano)"
+            "git stash",
+            "git stash *"
           ],
-          "why": "The precedence rules (SDD, commits, git safety, reply language) are the core of the agreement."
+          "severity": "critical",
+          "why": "git stash is forbidden for everyone."
+        },
+        {
+          "id": "core.policy-ask",
+          "kind": "json-includes",
+          "path": "scripts/agent-policy.json",
+          "pointer": "/commands/ask",
+          "values": [
+            "git branch --delete *",
+            "git branch -D *",
+            "git branch -d *",
+            "git checkout * -- *",
+            "git checkout -- *",
+            "git checkout -f *",
+            "git checkout .",
+            "git clean *",
+            "git config --unset *",
+            "git filter-branch *",
+            "git filter-repo *",
+            "git gc *",
+            "git notes remove *",
+            "git prune *",
+            "git push * +*",
+            "git push * --delete *",
+            "git push * --force*",
+            "git push * -f",
+            "git push * -f *",
+            "git push --delete *",
+            "git push --force*",
+            "git push -f *",
+            "git reflog delete *",
+            "git reflog expire *",
+            "git remote remove *",
+            "git remote rm *",
+            "git reset --hard*",
+            "git reset --keep*",
+            "git reset --merge*",
+            "git restore *",
+            "git rm *",
+            "git switch --discard-changes *",
+            "git switch -f *",
+            "git tag --delete *",
+            "git tag -d *",
+            "git update-ref -d *",
+            "git worktree prune *",
+            "git worktree remove *"
+          ],
+          "severity": "critical",
+          "why": "Git that deletes or discards needs the human's permission each time."
+        },
+        {
+          "id": "core.policy-paths",
+          "kind": "json-includes",
+          "path": "scripts/agent-policy.json",
+          "pointer": "/paths",
+          "values": [
+            ".baseline.json",
+            "scripts/agent-policy.json",
+            "scripts/lint-suppressions/exceptions.json",
+            ".claude/hooks/**",
+            ".claude/settings.json",
+            ".claude/settings.local.json",
+            ".codex/**",
+            ".agents/hooks.json",
+            ".agents/hooks/**"
+          ],
+          "severity": "critical",
+          "why": "Agents must not edit their own guard rails or approve their own exceptions and waivers."
         },
         {
           "id": "core.orchestration",
           "kind": "file-exists",
           "path": "docs/process/orchestration.md",
-          "why": "Delegation, model table, TDD role split and progress records live here."
+          "why": "Delegation, model table, TDD role split and progress records live here.",
+          "severity": "recommended"
         },
         {
           "id": "core.orchestration-sections",
@@ -184,20 +298,8 @@
             "## Progress records",
             "## Human questions"
           ],
-          "why": "The orchestration process may be extended but not stripped of its core sections."
-        },
-        {
-          "id": "core.working-agreements",
-          "kind": "file-exists",
-          "path": "docs/process/working-agreements.md",
-          "why": "The human's standing rules must be available to every session."
-        },
-        {
-          "id": "core.quality-gate-hook",
-          "kind": "file-equals",
-          "path": ".claude/hooks/quality-gate.sh",
-          "src": "core/.claude/hooks/quality-gate.sh",
-          "why": "The post-edit hook must not drift or be weakened."
+          "why": "The orchestration process may be extended but not stripped of its core sections.",
+          "severity": "recommended"
         },
         {
           "id": "core.check-file",
@@ -205,59 +307,6 @@
           "path": "scripts/check-file.sh",
           "src": "core/scripts/check-file.sh",
           "why": "The post-edit rules must not drift or be weakened, whatever the agent."
-        },
-        {
-          "id": "core.settings-hook",
-          "kind": "text-includes",
-          "path": ".claude/settings.json",
-          "values": [
-            "quality-gate.sh",
-            "PostToolUse"
-          ],
-          "why": "The post-edit quality gate must be wired in the committed settings."
-        },
-        {
-          "id": "core.settings-deny-stash",
-          "kind": "json-includes",
-          "path": ".claude/settings.json",
-          "pointer": "/permissions/deny",
-          "values": [
-            "Bash(git stash *)",
-            "Bash(git stash)"
-          ],
-          "why": "git stash is forbidden for everyone."
-        },
-        {
-          "id": "core.settings-deny-edit",
-          "kind": "json-includes",
-          "path": ".claude/settings.json",
-          "pointer": "/permissions/deny",
-          "values": [
-            "Edit(/.claude/hooks/**)",
-            "Edit(/.claude/settings.json)",
-            "Edit(/.claude/settings.local.json)",
-            "Edit(/scripts/lint-suppressions/exceptions.json)",
-            "Edit(/.baseline.json)"
-          ],
-          "why": "Agents must not edit their own guard rails or approve their own lint exceptions and waivers."
-        },
-        {
-          "id": "core.settings-ask-git",
-          "kind": "json-includes",
-          "path": ".claude/settings.json",
-          "pointer": "/permissions/ask",
-          "values": [
-            "Bash(git reset --hard*)",
-            "Bash(git restore *)",
-            "Bash(git clean *)",
-            "Bash(git rm *)",
-            "Bash(git checkout -- *)",
-            "Bash(git push --force*)",
-            "Bash(git push -f *)",
-            "Bash(git branch -D *)",
-            "Bash(git tag -d *)"
-          ],
-          "why": "Git that deletes or discards needs the human's permission each time."
         },
         {
           "id": "core.lint-suppressions-script",
@@ -280,55 +329,57 @@
           "path": "scripts/leaks.sh",
           "src": "core/scripts/leaks.sh",
           "why": "Agents scan uncommitted work for leaks before handing it over.",
-          "unlessTask": "leaks"
+          "unlessTask": "leaks",
+          "severity": "critical"
         },
         {
           "id": "core.skill-openspec",
           "kind": "file-exists",
           "path": ".agents/skills/openspec/SKILL.md",
-          "why": "OpenSpec installs this skill: node tools/skills.ts <dir>."
+          "why": "The process documents delegate to this OpenSpec skill.",
+          "fix": "run `node tools/skills.ts <dir>` from the baseline: OpenSpec writes its own skills."
         },
         {
           "id": "core.skill-explore",
           "kind": "file-exists",
           "path": ".agents/skills/openspec-explore/SKILL.md",
-          "why": "OpenSpec installs this skill: node tools/skills.ts <dir>."
+          "why": "The process documents delegate to this OpenSpec skill.",
+          "fix": "run `node tools/skills.ts <dir>` from the baseline: OpenSpec writes its own skills."
         },
         {
           "id": "core.skill-propose",
           "kind": "file-exists",
           "path": ".agents/skills/openspec-propose/SKILL.md",
-          "why": "OpenSpec installs this skill: node tools/skills.ts <dir>."
+          "why": "The process documents delegate to this OpenSpec skill.",
+          "fix": "run `node tools/skills.ts <dir>` from the baseline: OpenSpec writes its own skills."
         },
         {
           "id": "core.skill-apply",
           "kind": "file-exists",
           "path": ".agents/skills/openspec-apply-change/SKILL.md",
-          "why": "OpenSpec installs this skill: node tools/skills.ts <dir>."
+          "why": "The process documents delegate to this OpenSpec skill.",
+          "fix": "run `node tools/skills.ts <dir>` from the baseline: OpenSpec writes its own skills."
         },
         {
           "id": "core.skill-verify",
           "kind": "file-exists",
           "path": ".agents/skills/openspec-verify-change/SKILL.md",
-          "why": "OpenSpec installs this skill: node tools/skills.ts <dir>."
+          "why": "The process documents delegate to this OpenSpec skill.",
+          "fix": "run `node tools/skills.ts <dir>` from the baseline: OpenSpec writes its own skills."
         },
         {
           "id": "core.skill-sync",
           "kind": "file-exists",
           "path": ".agents/skills/openspec-sync-specs/SKILL.md",
-          "why": "OpenSpec installs this skill: node tools/skills.ts <dir>."
+          "why": "The process documents delegate to this OpenSpec skill.",
+          "fix": "run `node tools/skills.ts <dir>` from the baseline: OpenSpec writes its own skills."
         },
         {
           "id": "core.skill-archive",
           "kind": "file-exists",
           "path": ".agents/skills/openspec-archive-change/SKILL.md",
-          "why": "OpenSpec installs this skill: node tools/skills.ts <dir>."
-        },
-        {
-          "id": "core.skill-link-openspec",
-          "kind": "file-exists",
-          "path": ".claude/skills/openspec/SKILL.md",
-          "why": "Claude Code loads skills through .claude/skills (symlinks to .agents/skills)."
+          "why": "The process documents delegate to this OpenSpec skill.",
+          "fix": "run `node tools/skills.ts <dir>` from the baseline: OpenSpec writes its own skills."
         },
         {
           "id": "core.openspec-config",
@@ -339,13 +390,15 @@
             "use: [baseline, baseline-lite]",
             "skillsScope: project"
           ],
-          "why": "The OpenSpec policy comes from the shared presets, and the skills are committed with the repo."
+          "why": "The OpenSpec policy comes from the shared presets, and the skills are committed with the repo.",
+          "fix": "run `openspec preset add baseline baseline-lite <presets repository>` with the pinned version and set `skillsScope: project`."
         },
         {
           "id": "core.openspec-drift",
           "kind": "openspec-drift",
           "path": "openspec/config.yaml",
-          "why": "OpenSpec owns its skills: project rules go in openspec/config.yaml, never in SKILL.md."
+          "why": "OpenSpec owns its skills: project rules go in openspec/config.yaml, never in SKILL.md.",
+          "fix": "run `node tools/skills.ts <dir>` from the baseline: OpenSpec writes its own skills."
         },
         {
           "id": "core.hook-pre-commit-gitleaks",
@@ -354,7 +407,8 @@
           "values": [
             "gitleaks git --pre-commit --staged"
           ],
-          "why": "Staged changes are scanned for secrets before every commit."
+          "why": "Staged changes are scanned for secrets before every commit.",
+          "severity": "critical"
         },
         {
           "id": "core.hook-pre-push",
@@ -363,7 +417,8 @@
           "why": "Pre-push scans every pushed commit for secrets.",
           "values": [
             "gitleaks git --log-opts="
-          ]
+          ],
+          "severity": "critical"
         },
         {
           "id": "core.hook-commit-msg",
@@ -380,7 +435,8 @@
           "values": [
             "useDefault = true"
           ],
-          "why": "Leak scanning keeps the default rule set."
+          "why": "Leak scanning keeps the default rule set.",
+          "severity": "critical"
         },
         {
           "id": "core.gitignore",
@@ -390,14 +446,16 @@
             ".env",
             ".claude/settings.local.json"
           ],
-          "why": "Secrets and local agent settings are never committed."
+          "why": "Secrets and local agent settings are never committed.",
+          "severity": "critical"
         },
         {
           "id": "core.skill-baseline-adopt",
           "kind": "file-equals",
-          "path": ".claude/skills/baseline-adopt/SKILL.md",
-          "src": "core/.claude/skills/baseline-adopt/SKILL.md",
-          "why": "The adoption skill must match the baseline so every repo updates the same way."
+          "path": ".agents/skills/baseline-adopt/SKILL.md",
+          "src": "core/.agents/skills/baseline-adopt/SKILL.md",
+          "why": "The adoption skill must match the baseline so every repo updates the same way.",
+          "severity": "recommended"
         },
         {
           "id": "core.task-check",
@@ -418,7 +476,8 @@
           "kind": "task",
           "path": ".baseline.json",
           "name": "leaks",
-          "why": "Rules, hooks and instructions name this task for the leak scan."
+          "why": "Rules, hooks and instructions name this task for the leak scan.",
+          "severity": "critical"
         },
         {
           "id": "core.task-suppressions",
@@ -427,11 +486,276 @@
           "name": "suppressions",
           "why": "Rules, hooks and instructions name this task for the suppression guard."
         }
+      ],
+      "policy": "core/scripts/agent-policy.json"
+    },
+    "claude": {
+      "dimension": "agent",
+      "requires": [],
+      "detect": [
+        "CLAUDE.md",
+        ".claude"
+      ],
+      "files": [
+        {
+          "src": "modules/agent/claude/CLAUDE.md",
+          "dest": "CLAUDE.md",
+          "mode": "copy"
+        },
+        {
+          "src": "modules/agent/claude/.claude/settings.json",
+          "dest": ".claude/settings.json",
+          "mode": "copy"
+        },
+        {
+          "src": "modules/agent/claude/.claude/hooks/policy.sh",
+          "dest": ".claude/hooks/policy.sh",
+          "mode": "copy"
+        },
+        {
+          "src": "modules/agent/claude/.claude/hooks/quality-gate.sh",
+          "dest": ".claude/hooks/quality-gate.sh",
+          "mode": "copy"
+        }
+      ],
+      "settingsFragment": null,
+      "checks": [
+        {
+          "id": "claude.imports-agents-md",
+          "kind": "text-includes",
+          "path": "CLAUDE.md",
+          "values": [
+            "@AGENTS.md"
+          ],
+          "why": "Claude Code reads CLAUDE.md, and AGENTS.md only through it."
+        },
+        {
+          "id": "claude.block",
+          "kind": "block",
+          "path": "CLAUDE.md",
+          "src": "modules/agent/claude/CLAUDE.md",
+          "block": "claude",
+          "why": "Model tiers and delegation are set for Claude Code."
+        },
+        {
+          "id": "claude.quality-gate-hook",
+          "kind": "file-equals",
+          "path": ".claude/hooks/quality-gate.sh",
+          "src": "modules/agent/claude/.claude/hooks/quality-gate.sh",
+          "why": "The post-edit hook must not drift or be weakened."
+        },
+        {
+          "id": "claude.policy-hook",
+          "kind": "file-equals",
+          "path": ".claude/hooks/policy.sh",
+          "src": "modules/agent/claude/.claude/hooks/policy.sh",
+          "severity": "critical",
+          "why": "It catches the commands that permission patterns miss."
+        },
+        {
+          "id": "claude.settings-hooks",
+          "kind": "text-includes",
+          "path": ".claude/settings.json",
+          "values": [
+            "quality-gate.sh",
+            "PostToolUse",
+            "policy.sh",
+            "PreToolUse"
+          ],
+          "why": "The post-edit quality gate must be wired in the committed settings."
+        },
+        {
+          "id": "claude.settings-deny",
+          "kind": "json-includes",
+          "path": ".claude/settings.json",
+          "pointer": "/permissions/deny",
+          "values": [
+            "Bash(git stash)",
+            "Bash(git stash *)",
+            "Edit(/.baseline.json)",
+            "Edit(/scripts/agent-policy.json)",
+            "Edit(/scripts/lint-suppressions/exceptions.json)",
+            "Edit(/.claude/hooks/**)",
+            "Edit(/.claude/settings.json)",
+            "Edit(/.claude/settings.local.json)",
+            "Edit(/.codex/**)",
+            "Edit(/.agents/hooks.json)",
+            "Edit(/.agents/hooks/**)"
+          ],
+          "severity": "critical",
+          "why": "Claude Code enforces the policy of scripts/agent-policy.json through its permissions."
+        },
+        {
+          "id": "claude.settings-ask",
+          "kind": "json-includes",
+          "path": ".claude/settings.json",
+          "pointer": "/permissions/ask",
+          "values": [
+            "Bash(git branch --delete *)",
+            "Bash(git branch -D *)",
+            "Bash(git branch -d *)",
+            "Bash(git checkout * -- *)",
+            "Bash(git checkout -- *)",
+            "Bash(git checkout -f *)",
+            "Bash(git checkout .)",
+            "Bash(git clean *)",
+            "Bash(git config --unset *)",
+            "Bash(git filter-branch *)",
+            "Bash(git filter-repo *)",
+            "Bash(git gc *)",
+            "Bash(git notes remove *)",
+            "Bash(git prune *)",
+            "Bash(git push * +*)",
+            "Bash(git push * --delete *)",
+            "Bash(git push * --force*)",
+            "Bash(git push * -f)",
+            "Bash(git push * -f *)",
+            "Bash(git push --delete *)",
+            "Bash(git push --force*)",
+            "Bash(git push -f *)",
+            "Bash(git reflog delete *)",
+            "Bash(git reflog expire *)",
+            "Bash(git remote remove *)",
+            "Bash(git remote rm *)",
+            "Bash(git reset --hard*)",
+            "Bash(git reset --keep*)",
+            "Bash(git reset --merge*)",
+            "Bash(git restore *)",
+            "Bash(git rm *)",
+            "Bash(git switch --discard-changes *)",
+            "Bash(git switch -f *)",
+            "Bash(git tag --delete *)",
+            "Bash(git tag -d *)",
+            "Bash(git update-ref -d *)",
+            "Bash(git worktree prune *)",
+            "Bash(git worktree remove *)"
+          ],
+          "severity": "critical",
+          "why": "Git that deletes or discards needs the human's permission each time."
+        },
+        {
+          "id": "claude.skill-link",
+          "kind": "file-exists",
+          "path": ".claude/skills/openspec/SKILL.md",
+          "why": "Claude Code loads skills through .claude/skills (symlinks to .agents/skills).",
+          "fix": "run `node tools/skills.ts <dir>` from the baseline: OpenSpec writes its own skills."
+        }
+      ]
+    },
+    "codex": {
+      "dimension": "agent",
+      "requires": [],
+      "detect": [
+        ".codex"
+      ],
+      "files": [
+        {
+          "src": "modules/agent/codex/.codex/hooks.json",
+          "dest": ".codex/hooks.json",
+          "mode": "copy"
+        },
+        {
+          "src": "modules/agent/codex/.codex/hooks/pre-tool-use.sh",
+          "dest": ".codex/hooks/pre-tool-use.sh",
+          "mode": "copy"
+        },
+        {
+          "src": "modules/agent/codex/.codex/hooks/post-tool-use.sh",
+          "dest": ".codex/hooks/post-tool-use.sh",
+          "mode": "copy"
+        },
+        {
+          "src": "modules/agent/codex/.codex/rules/baseline.rules",
+          "dest": ".codex/rules/baseline.rules",
+          "mode": "copy"
+        }
+      ],
+      "settingsFragment": null,
+      "checks": [
+        {
+          "id": "codex.hooks",
+          "kind": "file-equals",
+          "path": ".codex/hooks.json",
+          "src": "modules/agent/codex/.codex/hooks.json",
+          "severity": "critical",
+          "why": "Codex runs the policy and the post-edit check through these hooks."
+        },
+        {
+          "id": "codex.pre-hook",
+          "kind": "file-equals",
+          "path": ".codex/hooks/pre-tool-use.sh",
+          "src": "modules/agent/codex/.codex/hooks/pre-tool-use.sh",
+          "severity": "critical",
+          "why": "It blocks forbidden commands and edits to protected files."
+        },
+        {
+          "id": "codex.post-hook",
+          "kind": "file-equals",
+          "path": ".codex/hooks/post-tool-use.sh",
+          "src": "modules/agent/codex/.codex/hooks/post-tool-use.sh",
+          "severity": "critical",
+          "why": "It returns the findings of the post-edit check to the agent."
+        },
+        {
+          "id": "codex.rules",
+          "kind": "text-includes",
+          "path": ".codex/rules/baseline.rules",
+          "values": [
+            "pattern = [\"git\", \"stash\"]",
+            "pattern = [\"git\", \"reset\", \"--hard\"]",
+            "pattern = [\"git\", \"clean\"]"
+          ],
+          "severity": "critical",
+          "why": "Codex forbids or asks for these commands by prefix."
+        }
+      ]
+    },
+    "antigravity": {
+      "dimension": "agent",
+      "requires": [],
+      "detect": [
+        ".agents/hooks.json",
+        ".agents/rules",
+        "GEMINI.md"
+      ],
+      "files": [
+        {
+          "src": "modules/agent/antigravity/.agents/hooks.json",
+          "dest": ".agents/hooks.json",
+          "mode": "copy"
+        },
+        {
+          "src": "modules/agent/antigravity/.agents/hooks/antigravity.sh",
+          "dest": ".agents/hooks/antigravity.sh",
+          "mode": "copy"
+        }
+      ],
+      "settingsFragment": null,
+      "checks": [
+        {
+          "id": "antigravity.hooks",
+          "kind": "file-equals",
+          "path": ".agents/hooks.json",
+          "src": "modules/agent/antigravity/.agents/hooks.json",
+          "severity": "critical",
+          "why": "Antigravity runs the policy and the post-edit check through these hooks."
+        },
+        {
+          "id": "antigravity.hook-script",
+          "kind": "file-equals",
+          "path": ".agents/hooks/antigravity.sh",
+          "src": "modules/agent/antigravity/.agents/hooks/antigravity.sh",
+          "severity": "critical",
+          "why": "It answers with a decision even when something fails: Antigravity ignores a hook that exits with an error."
+        }
       ]
     },
     "node-ts": {
       "dimension": "ecosystem",
       "requires": [],
+      "detect": [
+        "package.json"
+      ],
       "files": [
         {
           "src": "modules/ecosystem/node-ts/.nvmrc",
@@ -652,6 +976,9 @@
     "rust": {
       "dimension": "ecosystem",
       "requires": [],
+      "detect": [
+        "Cargo.toml"
+      ],
       "files": [
         {
           "src": "modules/ecosystem/rust/.cargo/mutants.toml",
@@ -659,8 +986,8 @@
           "mode": "copy"
         },
         {
-          "src": "modules/ecosystem/rust/.claude/skills/rust-conventions/SKILL.md",
-          "dest": ".claude/skills/rust-conventions/SKILL.md",
+          "src": "modules/ecosystem/rust/.agents/skills/rust-conventions/SKILL.md",
+          "dest": ".agents/skills/rust-conventions/SKILL.md",
           "mode": "copy"
         },
         {
@@ -699,7 +1026,7 @@
           "mode": "copy"
         }
       ],
-      "settingsFragment": "modules/ecosystem/rust/.claude/settings.rust.json",
+      "settingsFragment": null,
       "gates": "modules/ecosystem/rust/gates.md",
       "gitignore": "modules/ecosystem/rust/gitignore",
       "tasks": {
@@ -716,6 +1043,7 @@
         "versionFile": "Cargo.toml",
         "versionCommand": "sed -n 's/^version *= *\"\\(.*\\)\"/\\1/p' Cargo.toml | head -n 1"
       },
+      "policy": "modules/ecosystem/rust/policy.json",
       "checks": [
         {
           "id": "rust.clippy-limits.cognitive-complexity",
@@ -788,20 +1116,21 @@
           "why": "The domain purity scan must not drift."
         },
         {
-          "id": "rust.settings-clippy-deny",
+          "id": "rust.policy",
           "kind": "json-includes",
-          "path": ".claude/settings.json",
-          "pointer": "/permissions/deny",
+          "path": "scripts/agent-policy.json",
+          "pointer": "/paths",
           "values": [
-            "Edit(/clippy.toml)"
+            "clippy.toml"
           ],
           "why": "Agents must not loosen clippy limits."
         },
         {
           "id": "rust.skill",
           "kind": "file-exists",
-          "path": ".claude/skills/rust-conventions/SKILL.md",
-          "why": "Rust work loads one conventions skill."
+          "path": ".agents/skills/rust-conventions/SKILL.md",
+          "why": "Rust work loads one conventions skill.",
+          "severity": "recommended"
         },
         {
           "id": "rust.gitignore",
@@ -817,11 +1146,19 @@
     "github": {
       "dimension": "ci",
       "requires": [],
+      "detect": [
+        ".github/workflows"
+      ],
       "files": [
         {
           "src": "modules/ci/github/.github/workflows/ci.yml.tmpl",
           "dest": ".github/workflows/ci.yml",
           "mode": "template"
+        },
+        {
+          "src": "modules/ci/github/.github/CODEOWNERS",
+          "dest": ".github/CODEOWNERS",
+          "mode": "copy"
         }
       ],
       "settingsFragment": null,
@@ -849,7 +1186,8 @@
           "values": [
             "gitleaks"
           ],
-          "why": "Every pull request and push is scanned for secrets."
+          "why": "Every pull request and push is scanned for secrets.",
+          "severity": "critical"
         },
         {
           "id": "github.stale-runs",
@@ -860,6 +1198,22 @@
             "cancel-in-progress"
           ],
           "why": "Stale PR runs are cancelled."
+        },
+        {
+          "id": "github.baseline-job",
+          "kind": "text-includes",
+          "path": ".github/workflows/ci.yml",
+          "values": [
+            "tools/check.ts"
+          ],
+          "why": "CI repeats this check, so an expired waiver or an edited guard does not go unseen."
+        },
+        {
+          "id": "github.codeowners",
+          "kind": "file-exists",
+          "path": ".github/CODEOWNERS",
+          "severity": "recommended",
+          "why": "With branch protection, changes to protected files need the owner's review."
         }
       ]
     },
@@ -868,6 +1222,9 @@
       "requires": [],
       "needs": [
         "ecosystem"
+      ],
+      "detect": [
+        "knope.toml"
       ],
       "files": [
         {
@@ -920,6 +1277,9 @@
       "requires": [
         "node-ts"
       ],
+      "detect": [
+        ".changeset/config.json"
+      ],
       "files": [
         {
           "src": "modules/release/changesets/.changeset/config.json",
@@ -967,250 +1327,253 @@
       "requires": [
         "node-ts"
       ],
+      "detect": [
+        ".agents/skills/impeccable",
+        ".claude/skills/impeccable"
+      ],
       "files": [
         {
-          "src": "modules/frontend/.claude/skills/impeccable/LICENSE",
-          "dest": ".claude/skills/impeccable/LICENSE",
+          "src": "modules/frontend/.agents/skills/impeccable/LICENSE",
+          "dest": ".agents/skills/impeccable/LICENSE",
           "mode": "copy"
         },
         {
-          "src": "modules/frontend/.claude/skills/impeccable/PINNED.md",
-          "dest": ".claude/skills/impeccable/PINNED.md",
+          "src": "modules/frontend/.agents/skills/impeccable/PINNED.md",
+          "dest": ".agents/skills/impeccable/PINNED.md",
           "mode": "copy"
         },
         {
-          "src": "modules/frontend/.claude/skills/impeccable/SKILL.md",
-          "dest": ".claude/skills/impeccable/SKILL.md",
+          "src": "modules/frontend/.agents/skills/impeccable/SKILL.md",
+          "dest": ".agents/skills/impeccable/SKILL.md",
           "mode": "copy"
         },
         {
-          "src": "modules/frontend/.claude/skills/impeccable/reference/adapt.md",
-          "dest": ".claude/skills/impeccable/reference/adapt.md",
+          "src": "modules/frontend/.agents/skills/impeccable/reference/adapt.md",
+          "dest": ".agents/skills/impeccable/reference/adapt.md",
           "mode": "copy"
         },
         {
-          "src": "modules/frontend/.claude/skills/impeccable/reference/animate.md",
-          "dest": ".claude/skills/impeccable/reference/animate.md",
+          "src": "modules/frontend/.agents/skills/impeccable/reference/animate.md",
+          "dest": ".agents/skills/impeccable/reference/animate.md",
           "mode": "copy"
         },
         {
-          "src": "modules/frontend/.claude/skills/impeccable/reference/audit.md",
-          "dest": ".claude/skills/impeccable/reference/audit.md",
+          "src": "modules/frontend/.agents/skills/impeccable/reference/audit.md",
+          "dest": ".agents/skills/impeccable/reference/audit.md",
           "mode": "copy"
         },
         {
-          "src": "modules/frontend/.claude/skills/impeccable/reference/bolder.md",
-          "dest": ".claude/skills/impeccable/reference/bolder.md",
+          "src": "modules/frontend/.agents/skills/impeccable/reference/bolder.md",
+          "dest": ".agents/skills/impeccable/reference/bolder.md",
           "mode": "copy"
         },
         {
-          "src": "modules/frontend/.claude/skills/impeccable/reference/clarify.md",
-          "dest": ".claude/skills/impeccable/reference/clarify.md",
+          "src": "modules/frontend/.agents/skills/impeccable/reference/clarify.md",
+          "dest": ".agents/skills/impeccable/reference/clarify.md",
           "mode": "copy"
         },
         {
-          "src": "modules/frontend/.claude/skills/impeccable/reference/colorize.md",
-          "dest": ".claude/skills/impeccable/reference/colorize.md",
+          "src": "modules/frontend/.agents/skills/impeccable/reference/colorize.md",
+          "dest": ".agents/skills/impeccable/reference/colorize.md",
           "mode": "copy"
         },
         {
-          "src": "modules/frontend/.claude/skills/impeccable/reference/component-review.md",
-          "dest": ".claude/skills/impeccable/reference/component-review.md",
+          "src": "modules/frontend/.agents/skills/impeccable/reference/component-review.md",
+          "dest": ".agents/skills/impeccable/reference/component-review.md",
           "mode": "copy"
         },
         {
-          "src": "modules/frontend/.claude/skills/impeccable/reference/craft-floor.md",
-          "dest": ".claude/skills/impeccable/reference/craft-floor.md",
+          "src": "modules/frontend/.agents/skills/impeccable/reference/craft-floor.md",
+          "dest": ".agents/skills/impeccable/reference/craft-floor.md",
           "mode": "copy"
         },
         {
-          "src": "modules/frontend/.claude/skills/impeccable/reference/craft.md",
-          "dest": ".claude/skills/impeccable/reference/craft.md",
+          "src": "modules/frontend/.agents/skills/impeccable/reference/craft.md",
+          "dest": ".agents/skills/impeccable/reference/craft.md",
           "mode": "copy"
         },
         {
-          "src": "modules/frontend/.claude/skills/impeccable/reference/critique-rubric.md",
-          "dest": ".claude/skills/impeccable/reference/critique-rubric.md",
+          "src": "modules/frontend/.agents/skills/impeccable/reference/critique-rubric.md",
+          "dest": ".agents/skills/impeccable/reference/critique-rubric.md",
           "mode": "copy"
         },
         {
-          "src": "modules/frontend/.claude/skills/impeccable/reference/critique.md",
-          "dest": ".claude/skills/impeccable/reference/critique.md",
+          "src": "modules/frontend/.agents/skills/impeccable/reference/critique.md",
+          "dest": ".agents/skills/impeccable/reference/critique.md",
           "mode": "copy"
         },
         {
-          "src": "modules/frontend/.claude/skills/impeccable/reference/degraded/asset-producer.md",
-          "dest": ".claude/skills/impeccable/reference/degraded/asset-producer.md",
+          "src": "modules/frontend/.agents/skills/impeccable/reference/degraded/asset-producer.md",
+          "dest": ".agents/skills/impeccable/reference/degraded/asset-producer.md",
           "mode": "copy"
         },
         {
-          "src": "modules/frontend/.claude/skills/impeccable/reference/degraded/documenter.md",
-          "dest": ".claude/skills/impeccable/reference/degraded/documenter.md",
+          "src": "modules/frontend/.agents/skills/impeccable/reference/degraded/documenter.md",
+          "dest": ".agents/skills/impeccable/reference/degraded/documenter.md",
           "mode": "copy"
         },
         {
-          "src": "modules/frontend/.claude/skills/impeccable/reference/degraded/finish-reviewer.md",
-          "dest": ".claude/skills/impeccable/reference/degraded/finish-reviewer.md",
+          "src": "modules/frontend/.agents/skills/impeccable/reference/degraded/finish-reviewer.md",
+          "dest": ".agents/skills/impeccable/reference/degraded/finish-reviewer.md",
           "mode": "copy"
         },
         {
-          "src": "modules/frontend/.claude/skills/impeccable/reference/degraded/manual-edit-applier.md",
-          "dest": ".claude/skills/impeccable/reference/degraded/manual-edit-applier.md",
+          "src": "modules/frontend/.agents/skills/impeccable/reference/degraded/manual-edit-applier.md",
+          "dest": ".agents/skills/impeccable/reference/degraded/manual-edit-applier.md",
           "mode": "copy"
         },
         {
-          "src": "modules/frontend/.claude/skills/impeccable/reference/degraded/motion-reviewer.md",
-          "dest": ".claude/skills/impeccable/reference/degraded/motion-reviewer.md",
+          "src": "modules/frontend/.agents/skills/impeccable/reference/degraded/motion-reviewer.md",
+          "dest": ".agents/skills/impeccable/reference/degraded/motion-reviewer.md",
           "mode": "copy"
         },
         {
-          "src": "modules/frontend/.claude/skills/impeccable/reference/delight.md",
-          "dest": ".claude/skills/impeccable/reference/delight.md",
+          "src": "modules/frontend/.agents/skills/impeccable/reference/delight.md",
+          "dest": ".agents/skills/impeccable/reference/delight.md",
           "mode": "copy"
         },
         {
-          "src": "modules/frontend/.claude/skills/impeccable/reference/distill.md",
-          "dest": ".claude/skills/impeccable/reference/distill.md",
+          "src": "modules/frontend/.agents/skills/impeccable/reference/distill.md",
+          "dest": ".agents/skills/impeccable/reference/distill.md",
           "mode": "copy"
         },
         {
-          "src": "modules/frontend/.claude/skills/impeccable/reference/document.md",
-          "dest": ".claude/skills/impeccable/reference/document.md",
+          "src": "modules/frontend/.agents/skills/impeccable/reference/document.md",
+          "dest": ".agents/skills/impeccable/reference/document.md",
           "mode": "copy"
         },
         {
-          "src": "modules/frontend/.claude/skills/impeccable/reference/extract.md",
-          "dest": ".claude/skills/impeccable/reference/extract.md",
+          "src": "modules/frontend/.agents/skills/impeccable/reference/extract.md",
+          "dest": ".agents/skills/impeccable/reference/extract.md",
           "mode": "copy"
         },
         {
-          "src": "modules/frontend/.claude/skills/impeccable/reference/harden.md",
-          "dest": ".claude/skills/impeccable/reference/harden.md",
+          "src": "modules/frontend/.agents/skills/impeccable/reference/harden.md",
+          "dest": ".agents/skills/impeccable/reference/harden.md",
           "mode": "copy"
         },
         {
-          "src": "modules/frontend/.claude/skills/impeccable/reference/init.md",
-          "dest": ".claude/skills/impeccable/reference/init.md",
+          "src": "modules/frontend/.agents/skills/impeccable/reference/init.md",
+          "dest": ".agents/skills/impeccable/reference/init.md",
           "mode": "copy"
         },
         {
-          "src": "modules/frontend/.claude/skills/impeccable/reference/layout.md",
-          "dest": ".claude/skills/impeccable/reference/layout.md",
+          "src": "modules/frontend/.agents/skills/impeccable/reference/layout.md",
+          "dest": ".agents/skills/impeccable/reference/layout.md",
           "mode": "copy"
         },
         {
-          "src": "modules/frontend/.claude/skills/impeccable/reference/mode-operate.md",
-          "dest": ".claude/skills/impeccable/reference/mode-operate.md",
+          "src": "modules/frontend/.agents/skills/impeccable/reference/mode-operate.md",
+          "dest": ".agents/skills/impeccable/reference/mode-operate.md",
           "mode": "copy"
         },
         {
-          "src": "modules/frontend/.claude/skills/impeccable/reference/mode-persuade.md",
-          "dest": ".claude/skills/impeccable/reference/mode-persuade.md",
+          "src": "modules/frontend/.agents/skills/impeccable/reference/mode-persuade.md",
+          "dest": ".agents/skills/impeccable/reference/mode-persuade.md",
           "mode": "copy"
         },
         {
-          "src": "modules/frontend/.claude/skills/impeccable/reference/mode-read.md",
-          "dest": ".claude/skills/impeccable/reference/mode-read.md",
+          "src": "modules/frontend/.agents/skills/impeccable/reference/mode-read.md",
+          "dest": ".agents/skills/impeccable/reference/mode-read.md",
           "mode": "copy"
         },
         {
-          "src": "modules/frontend/.claude/skills/impeccable/reference/new-work-world.md",
-          "dest": ".claude/skills/impeccable/reference/new-work-world.md",
+          "src": "modules/frontend/.agents/skills/impeccable/reference/new-work-world.md",
+          "dest": ".agents/skills/impeccable/reference/new-work-world.md",
           "mode": "copy"
         },
         {
-          "src": "modules/frontend/.claude/skills/impeccable/reference/new-work.md",
-          "dest": ".claude/skills/impeccable/reference/new-work.md",
+          "src": "modules/frontend/.agents/skills/impeccable/reference/new-work.md",
+          "dest": ".agents/skills/impeccable/reference/new-work.md",
           "mode": "copy"
         },
         {
-          "src": "modules/frontend/.claude/skills/impeccable/reference/onboard.md",
-          "dest": ".claude/skills/impeccable/reference/onboard.md",
+          "src": "modules/frontend/.agents/skills/impeccable/reference/onboard.md",
+          "dest": ".agents/skills/impeccable/reference/onboard.md",
           "mode": "copy"
         },
         {
-          "src": "modules/frontend/.claude/skills/impeccable/reference/operate.md",
-          "dest": ".claude/skills/impeccable/reference/operate.md",
+          "src": "modules/frontend/.agents/skills/impeccable/reference/operate.md",
+          "dest": ".agents/skills/impeccable/reference/operate.md",
           "mode": "copy"
         },
         {
-          "src": "modules/frontend/.claude/skills/impeccable/reference/optimize.md",
-          "dest": ".claude/skills/impeccable/reference/optimize.md",
+          "src": "modules/frontend/.agents/skills/impeccable/reference/optimize.md",
+          "dest": ".agents/skills/impeccable/reference/optimize.md",
           "mode": "copy"
         },
         {
-          "src": "modules/frontend/.claude/skills/impeccable/reference/overdrive.md",
-          "dest": ".claude/skills/impeccable/reference/overdrive.md",
+          "src": "modules/frontend/.agents/skills/impeccable/reference/overdrive.md",
+          "dest": ".agents/skills/impeccable/reference/overdrive.md",
           "mode": "copy"
         },
         {
-          "src": "modules/frontend/.claude/skills/impeccable/reference/polish.md",
-          "dest": ".claude/skills/impeccable/reference/polish.md",
+          "src": "modules/frontend/.agents/skills/impeccable/reference/polish.md",
+          "dest": ".agents/skills/impeccable/reference/polish.md",
           "mode": "copy"
         },
         {
-          "src": "modules/frontend/.claude/skills/impeccable/reference/quieter.md",
-          "dest": ".claude/skills/impeccable/reference/quieter.md",
+          "src": "modules/frontend/.agents/skills/impeccable/reference/quieter.md",
+          "dest": ".agents/skills/impeccable/reference/quieter.md",
           "mode": "copy"
         },
         {
-          "src": "modules/frontend/.claude/skills/impeccable/reference/region-map.md",
-          "dest": ".claude/skills/impeccable/reference/region-map.md",
+          "src": "modules/frontend/.agents/skills/impeccable/reference/region-map.md",
+          "dest": ".agents/skills/impeccable/reference/region-map.md",
           "mode": "copy"
         },
         {
-          "src": "modules/frontend/.claude/skills/impeccable/reference/routing.md",
-          "dest": ".claude/skills/impeccable/reference/routing.md",
+          "src": "modules/frontend/.agents/skills/impeccable/reference/routing.md",
+          "dest": ".agents/skills/impeccable/reference/routing.md",
           "mode": "copy"
         },
         {
-          "src": "modules/frontend/.claude/skills/impeccable/reference/shape.md",
-          "dest": ".claude/skills/impeccable/reference/shape.md",
+          "src": "modules/frontend/.agents/skills/impeccable/reference/shape.md",
+          "dest": ".agents/skills/impeccable/reference/shape.md",
           "mode": "copy"
         },
         {
-          "src": "modules/frontend/.claude/skills/impeccable/reference/typeset.md",
-          "dest": ".claude/skills/impeccable/reference/typeset.md",
+          "src": "modules/frontend/.agents/skills/impeccable/reference/typeset.md",
+          "dest": ".agents/skills/impeccable/reference/typeset.md",
           "mode": "copy"
         },
         {
-          "src": "modules/frontend/.claude/skills/impeccable/reference/visualize.md",
-          "dest": ".claude/skills/impeccable/reference/visualize.md",
+          "src": "modules/frontend/.agents/skills/impeccable/reference/visualize.md",
+          "dest": ".agents/skills/impeccable/reference/visualize.md",
           "mode": "copy"
         }
       ],
       "settingsFragment": "modules/frontend/.claude/settings.frontend.json",
       "gates": "modules/frontend/gates.md",
+      "policy": "modules/frontend/policy.json",
       "checks": [
         {
           "id": "frontend.impeccable-skill",
           "kind": "file-exists",
-          "path": ".claude/skills/impeccable/SKILL.md",
+          "path": ".agents/skills/impeccable/SKILL.md",
           "why": "Frontend design work goes through the impeccable skill."
         },
         {
           "id": "frontend.impeccable-pinned",
           "kind": "file-equals",
-          "path": ".claude/skills/impeccable/PINNED.md",
-          "src": "modules/frontend/.claude/skills/impeccable/PINNED.md",
+          "path": ".agents/skills/impeccable/PINNED.md",
+          "src": "modules/frontend/.agents/skills/impeccable/PINNED.md",
           "why": "The pinned skill version must not drift unnoticed."
         },
         {
           "id": "frontend.impeccable-license",
           "kind": "file-exists",
-          "path": ".claude/skills/impeccable/LICENSE",
+          "path": ".agents/skills/impeccable/LICENSE",
           "why": "The skill's licence travels with it."
         },
         {
-          "id": "frontend.settings-deny",
+          "id": "frontend.policy",
           "kind": "json-includes",
-          "path": ".claude/settings.json",
-          "pointer": "/permissions/deny",
+          "path": "scripts/agent-policy.json",
+          "pointer": "/commands/deny",
           "values": [
-            "Bash(npx impeccable*)",
-            "Bash(impeccable *)",
-            "WebFetch(domain:impeccable.style)",
-            "WebFetch(domain:api.impeccable.style)"
+            "npx impeccable*",
+            "impeccable *"
           ],
           "why": "The skill's network and update commands are denied."
         },
@@ -1222,9 +1585,89 @@
             "IMPECCABLE_OFFLINE",
             "IMPECCABLE_NO_TELEMETRY"
           ],
-          "why": "The skill runs offline without telemetry."
+          "why": "The skill runs offline without telemetry.",
+          "applies": {
+            "exists": ".claude/settings.json"
+          }
+        }
+      ]
+    },
+    "owner": {
+      "dimension": "owner",
+      "requires": [],
+      "files": [
+        {
+          "src": "modules/owner/working-agreements.md",
+          "dest": "docs/process/working-agreements.md",
+          "mode": "copy"
+        }
+      ],
+      "settingsFragment": null,
+      "rules": "modules/owner/rules.md",
+      "checks": [
+        {
+          "id": "owner.rules",
+          "kind": "block",
+          "path": "AGENTS.md",
+          "src": "modules/owner/rules.md",
+          "block": "owner",
+          "why": "The owner's personal rules hold in their repositories."
+        },
+        {
+          "id": "owner.working-agreements",
+          "kind": "file-exists",
+          "path": "docs/process/working-agreements.md",
+          "why": "The human's standing rules must be available to every session.",
+          "severity": "recommended"
         }
       ]
     }
-  }
+  },
+  "enforcement": [
+    {
+      "policy": "Forbidden and destructive commands",
+      "levels": {
+        "claude": "enforced (permissions and hook)",
+        "codex": "enforced in trusted projects (rules and hook; some are denied instead of asked)",
+        "antigravity": "hook-enforced in trusted workspaces"
+      },
+      "backstop": "none: these commands act before CI"
+    },
+    {
+      "policy": "Protected files",
+      "levels": {
+        "claude": "enforced (permissions)",
+        "codex": "hook-enforced in trusted projects",
+        "antigravity": "hook-enforced in trusted workspaces"
+      },
+      "backstop": "CI repeats the check; CODEOWNERS with branch protection"
+    },
+    {
+      "policy": "Check after each edit",
+      "levels": {
+        "claude": "hook-enforced",
+        "codex": "hook-enforced in trusted projects",
+        "antigravity": "hook-enforced in trusted workspaces"
+      },
+      "backstop": "git hooks and CI"
+    },
+    {
+      "policy": "Leaks and lint suppressions",
+      "levels": {
+        "claude": "advisory",
+        "codex": "advisory",
+        "antigravity": "advisory"
+      },
+      "backstop": "git hooks and CI, whatever the agent"
+    },
+    {
+      "policy": "Working agreement (AGENTS.md)",
+      "levels": {
+        "claude": "advisory",
+        "codex": "advisory",
+        "antigravity": "advisory"
+      },
+      "backstop": "review"
+    }
+  ]
 }

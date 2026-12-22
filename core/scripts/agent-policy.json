@@ -1,0 +1,59 @@
+{
+  "commands": {
+    "deny": [
+      "git stash",
+      "git stash *"
+    ],
+    "ask": [
+      "git branch --delete *",
+      "git branch -D *",
+      "git branch -d *",
+      "git checkout * -- *",
+      "git checkout -- *",
+      "git checkout -f *",
+      "git checkout .",
+      "git clean *",
+      "git config --unset *",
+      "git filter-branch *",
+      "git filter-repo *",
+      "git gc *",
+      "git notes remove *",
+      "git prune *",
+      "git push * +*",
+      "git push * --delete *",
+      "git push * --force*",
+      "git push * -f",
+      "git push * -f *",
+      "git push --delete *",
+      "git push --force*",
+      "git push -f *",
+      "git reflog delete *",
+      "git reflog expire *",
+      "git remote remove *",
+      "git remote rm *",
+      "git reset --hard*",
+      "git reset --keep*",
+      "git reset --merge*",
+      "git restore *",
+      "git rm *",
+      "git switch --discard-changes *",
+      "git switch -f *",
+      "git tag --delete *",
+      "git tag -d *",
+      "git update-ref -d *",
+      "git worktree prune *",
+      "git worktree remove *"
+    ]
+  },
+  "paths": [
+    ".baseline.json",
+    "scripts/agent-policy.json",
+    "scripts/lint-suppressions/exceptions.json",
+    ".claude/hooks/**",
+    ".claude/settings.json",
+    ".claude/settings.local.json",
+    ".codex/**",
+    ".agents/hooks.json",
+    ".agents/hooks/**"
+  ]
+}

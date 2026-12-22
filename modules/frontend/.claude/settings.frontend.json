@@ -1,13 +1,6 @@
 {
   "permissions": {
     "deny": [
-      "Bash(npx impeccable*)",
-      "Bash(npx -y impeccable*)",
-      "Bash(pnpm dlx impeccable*)",
-      "Bash(pnpx impeccable*)",
-      "Bash(*skills/impeccable/scripts/*)",
-      "Bash(impeccable *)",
-      "Bash(*impeccable.style*)",
       "WebFetch(domain:impeccable.style)",
       "WebFetch(domain:api.impeccable.style)"
     ]

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Post-edit check of one file (CLAUDE.md, "Quality gates"). It knows nothing about coding agents: each agent's
+# Post-edit check of one file (AGENTS.md, "Quality gates"). It knows nothing about coding agents: each agent's
 # hook passes the path and adapts the answer. Exit 0: clean or not checked. Exit 1: findings, on stderr.
 # Exit 2: wrong use.
 # Every source file runs the lint-suppression guard. TS/JS/Vue: `vp lint` with the root vite.config.ts.

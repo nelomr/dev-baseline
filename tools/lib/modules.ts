@@ -3,7 +3,7 @@
 import { IncompatibleModulesError, UnknownModuleError } from './manifest.ts';
 import type { Manifest } from './manifest.ts';
 
-const EXCLUSIVE = ['release'];
+export const EXCLUSIVE: readonly string[] = ['release'];
 
 export function resolveModules(manifest: Manifest, requested: readonly string[]): string[] {
   const resolved: string[] = [];

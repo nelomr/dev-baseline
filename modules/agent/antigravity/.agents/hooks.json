@@ -1,0 +1,28 @@
+{
+  "baseline-policy": {
+    "PreToolUse": [
+      {
+        "matcher": "run_command|write_file|edit_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "input=$(cat); root=$(printf '%s' \"$input\" | jq -r '.workspacePaths[0] // empty'); printf '%s' \"$input\" | sh \"${root:-.}/.agents/hooks/antigravity.sh\" pre || echo '{\"decision\":\"deny\",\"reason\":\"The policy hook could not run: check that jq is installed and .agents/hooks/antigravity.sh exists.\"}'",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "write_file|edit_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "input=$(cat); root=$(printf '%s' \"$input\" | jq -r '.workspacePaths[0] // empty'); printf '%s' \"$input\" | sh \"${root:-.}/.agents/hooks/antigravity.sh\" post || echo '{}'",
+            "timeout": 120
+          }
+        ]
+      }
+    ]
+  }
+}

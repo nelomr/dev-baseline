@@ -14,6 +14,7 @@ const manifest: Manifest = {
   placeholders: ['PROJECT_NAME', 'PROJECT_CONTEXT', 'GATES', 'COMMANDS', 'VERSIONED_FILES', 'VERSION_COMMAND'],
   slots: { 'hooks.pre-commit': '.githooks/pre-commit' },
   aliases: {},
+  enforcement: [],
   modules: {
     core: {
       dimension: 'core',
@@ -32,6 +33,7 @@ const manifest: Manifest = {
         copy('core/.agents/skills/beta/SKILL.md', '.agents/skills/beta/SKILL.md'),
       ],
     },
+    claude: { dimension: 'agent', requires: ['core'], settingsFragment: null, checks: [], files: [] },
     'node-ts': {
       dimension: 'ecosystem',
       requires: ['core'],
@@ -185,8 +187,9 @@ test('settings.json ignores fragments of profiles that are not selected', () => 
   assert.equal(parsed?.env, undefined);
 });
 
-test('links each skill directory under .agents/skills into .claude/skills, once per skill', () => {
-  const plan = planInit(inputOf(['core']));
+test('with claude, links each skill directory under .agents/skills into .claude/skills, once per skill', () => {
+  assert.deepEqual(planInit(inputOf(['core'])).links, []);
+  const plan = planInit(inputOf(['core', 'claude']));
   assert.deepEqual(byPath(plan.links), [
     { path: '.claude/skills/alpha', target: '../../.agents/skills/alpha' },
     { path: '.claude/skills/beta', target: '../../.agents/skills/beta' },
@@ -237,4 +240,39 @@ test('package.json is merged with the part of each module, dependencies sorted',
 test('the version files of every ecosystem are listed; the first one gives the version', () => {
   const plan = planInit(inputOf(['core', 'node-ts', 'rust']));
   assert.equal(contentOf(plan, 'release.toml'), 'files = ["package.json", "Cargo.toml"]\nrun = jq v\n');
+});
+
+test('the policy of every module reaches each agent file and AGENTS.md takes the rules', () => {
+  const withPolicy: Manifest = {
+    ...manifest,
+    placeholders: ['OWNER_RULES'],
+    modules: {
+      core: { dimension: 'core', requires: [], settingsFragment: null, checks: [], policy: 'p/core', files: [
+        copy('p/core', 'scripts/agent-policy.json'),
+        copy('p/settings', '.claude/settings.json'),
+        copy('p/rules', '.codex/rules/baseline.rules'),
+        copy('p/owners', '.github/CODEOWNERS'),
+        template('p/agents', 'AGENTS.md'),
+      ] },
+      extra: { dimension: 'x', requires: [], settingsFragment: null, checks: [], policy: 'p/extra', rules: 'p/md', files: [] },
+    },
+  };
+  const parts: Record<string, string> = {
+    'p/core': '{"commands":{"deny":["git stash *"],"ask":["git clean *"]},"paths":["a/**"]}',
+    'p/extra': '{"commands":{"deny":["bad *"]},"paths":["b.toml"]}',
+    'p/settings': '{"permissions":{"deny":[],"ask":[]}}',
+    'p/rules': '# head\n', 'p/owners': '# owners\n', 'p/agents': 'x\n{{OWNER_RULES}}y\n', 'p/md': 'mine\n',
+  };
+  const plan = planInit({ ...inputOf(['core', 'extra']), manifest: withPolicy, readSource: (path) => parts[path] ?? '' });
+  assert.deepEqual(JSON.parse(contentOf(plan, 'scripts/agent-policy.json') ?? ''), {
+    commands: { deny: ['git stash *', 'bad *'], ask: ['git clean *'] },
+    paths: ['a/**', 'b.toml'],
+  });
+  assert.deepEqual(JSON.parse(contentOf(plan, '.claude/settings.json') ?? '').permissions, {
+    deny: ['Bash(git stash *)', 'Bash(bad *)', 'Edit(/a/**)', 'Edit(/b.toml)'],
+    ask: ['Bash(git clean *)'],
+  });
+  assert.match(contentOf(plan, '.codex/rules/baseline.rules') ?? '', /^# head\n[^]*\["bad"\]/);
+  assert.equal(contentOf(plan, '.github/CODEOWNERS'), '# owners\n# /a/ @OWNER\n# /b.toml @OWNER\n');
+  assert.equal(contentOf(plan, 'AGENTS.md'), 'x\nmine\ny\n');
 });

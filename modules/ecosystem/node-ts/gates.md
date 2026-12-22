@@ -1,4 +1,4 @@
-<!-- Injected by init into CLAUDE.md.tmpl: the GATES block replaces {{GATES}}. -->
+<!-- Injected by init into AGENTS.md.tmpl: the GATES block replaces {{GATES}}. -->
 <!-- GATES -->
 - TS (`vite.config.ts`): cyclomatic complexity <= 8, nesting <= 2, <= 600 code lines per file, <= 60 per
   function, <= 25 statements, <= 5 params, 1 class per file, <= 3 nested callbacks (tests: 900 lines,

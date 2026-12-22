@@ -18,7 +18,7 @@ export function renderCi({ skeleton, ecosystems, release }: CiInput): string {
   // With one ecosystem a path filter saves almost nothing and could hide a failure.
   const filtered = ecosystems.length > 1;
   const jobs = ecosystems.map((e) => withGate(e, filtered) + '\n').join('');
-  const needs = [...(filtered ? ['changes'] : []), ...ecosystems.map((e) => e.name), 'leaks'].join(', ');
+  const needs = [...(filtered ? ['changes'] : []), ...ecosystems.map((e) => e.name), 'leaks', 'baseline'].join(', ');
   return skeleton
     .replace('{{CI_CHANGES}}', () => (filtered ? `${changesJob(ecosystems)}\n` : ''))
     .replace('{{CI_JOBS}}', () => jobs)

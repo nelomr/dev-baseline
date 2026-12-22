@@ -1,0 +1,13 @@
+{
+  "commands": {
+    "deny": [
+      "npx impeccable*",
+      "npx -y impeccable*",
+      "pnpm dlx impeccable*",
+      "pnpx impeccable*",
+      "*skills/impeccable/scripts/*",
+      "impeccable *",
+      "*impeccable.style*"
+    ]
+  }
+}

@@ -1,4 +1,4 @@
-// StrykerJS base config (CLAUDE.md, "TDD and mutation testing"): run by area with `pnpm mutate <area>`.
+// StrykerJS base config (AGENTS.md, "TDD and mutation testing"): run by area with `pnpm mutate <area>`.
 /** @type {import('@stryker-mutator/api/core').PartialStrykerOptions} */
 export default {
   testRunner: "vitest",

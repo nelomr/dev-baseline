@@ -17,7 +17,7 @@
   <rect x="744" y="56" width="476" height="248" rx="12" fill="#0e1d26"/>
   <text x="776" y="104" class="mono cmd">$ node tools/check.ts ../my-app</text>
   <text x="776" y="152" class="mono" fill="#6fd3a0">PASS</text><text x="872" y="152" class="mono id">core.gitleaks-config</text>
-  <text x="776" y="188" class="mono" fill="#ff9b8e">FAIL</text><text x="872" y="188" class="mono id">core.settings-ask-git</text>
+  <text x="776" y="188" class="mono" fill="#ff9b8e">FAIL</text><text x="872" y="188" class="mono id">claude.settings-ask</text>
   <text x="776" y="224" class="mono" fill="#f3c969">WAIVED</text><text x="872" y="224" class="mono id">ci.knope</text>
   <text x="776" y="260" class="mono" fill="#8fa7b5">SKIP</text><text x="872" y="260" class="mono id">core.gitignore-node</text>
 </svg>

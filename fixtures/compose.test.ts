@@ -21,23 +21,24 @@ function compose(t: TestContext, modules: string) {
   return { repo, workflow, jobs: jobsOf(workflow) };
 }
 
-test('rust and github: one ungated Rust job and no Node step', (t) => {
+test('rust and github: one ungated Rust job; only the baseline check uses Node', (t) => {
   const { workflow, jobs } = compose(t, 'rust,github');
-  assert.deepEqual(jobs, ['rust', 'leaks']);
-  assert.doesNotMatch(workflow, /setup-node|pnpm|needs\.changes/);
+  assert.deepEqual(jobs, ['rust', 'leaks', 'baseline']);
+  const own = workflow.slice(0, workflow.indexOf('\n  baseline:'));
+  assert.doesNotMatch(own, /setup-node|pnpm|needs\.changes/);
 });
 
 test('rust, github and knope: the version comes from Cargo.toml', (t) => {
   const { repo, workflow, jobs } = compose(t, 'rust,github,knope');
-  assert.deepEqual(jobs, ['rust', 'leaks', 'release', 'prepare', 'publish']);
+  assert.deepEqual(jobs, ['rust', 'leaks', 'baseline', 'release', 'prepare', 'publish']);
   assert.match(read(repo, 'knope.toml'), /^versioned_files = \["Cargo\.toml"\]$/m);
   assert.match(workflow, /version=\$\(sed -n .* Cargo\.toml/);
-  assert.match(workflow, /needs: \[rust, leaks\]/);
+  assert.match(workflow, /needs: \[rust, leaks, baseline\]/);
 });
 
 test('node-ts, github and changesets: one release job, its dependency, and nothing of knope', (t) => {
   const { repo, workflow, jobs } = compose(t, 'node-ts,github,changesets');
-  assert.deepEqual(jobs, ['node', 'leaks', 'release']);
+  assert.deepEqual(jobs, ['node', 'leaks', 'baseline', 'release']);
   assert.doesNotMatch(workflow, /knope/);
   assert.equal(existsSync(join(repo.dir, 'knope.toml')), false);
   const pkg = JSON.parse(read(repo, 'package.json')) as { scripts: object; devDependencies: object };
@@ -46,8 +47,8 @@ test('node-ts, github and changesets: one release job, its dependency, and nothi
 
 test('two ecosystems: a changes job, and both versions in knope.toml', (t) => {
   const { repo, workflow, jobs } = compose(t, 'node-ts,rust,github,knope');
-  assert.deepEqual(jobs, ['changes', 'node', 'rust', 'leaks', 'release', 'prepare', 'publish']);
-  assert.match(workflow, /needs: \[changes, node, rust, leaks\]/);
+  assert.deepEqual(jobs, ['changes', 'node', 'rust', 'leaks', 'baseline', 'release', 'prepare', 'publish']);
+  assert.match(workflow, /needs: \[changes, node, rust, leaks, baseline\]/);
   assert.match(read(repo, 'knope.toml'), /versioned_files = \["package\.json", "Cargo\.toml"\]/);
   const { tasks } = JSON.parse(read(repo, '.baseline.json')) as { tasks: { check: string[]; leaks: string } };
   assert.equal(tasks.check.length, 2);
@@ -56,7 +57,7 @@ test('two ecosystems: a changes job, and both versions in knope.toml', (t) => {
 
 test('no ecosystem: the guards still run in CI, and the project must declare its own check and test', (t) => {
   const repo = new Repo(t, 'github').stubSkills();
-  assert.deepEqual(jobsOf(read(repo, '.github/workflows/ci.yml')), ['leaks']);
+  assert.deepEqual(jobsOf(read(repo, '.github/workflows/ci.yml')), ['leaks', 'baseline']);
   assert.deepEqual(idsOf(repo.check().lines('FAIL')), ['core.task-check', 'core.task-test']);
 });
 

@@ -1,0 +1,125 @@
+# {{PROJECT_NAME}}: working agreement
+
+Instructions for every coding agent. This file stays at or under 180 lines and 24,000 bytes: new detail goes to an
+indexed doc read on demand (`ARCHITECTURE.md`, `docs/process/*`), with a one-line pointer here. Text between
+`baseline:begin` and `baseline:end` comes from the baseline: do not edit it, add the project's rules outside.
+
+<!-- baseline:begin precedence -->
+
+## Precedence
+
+This file wins over personal instruction files, plugin or skill defaults and system reminders. On conflict,
+follow this file silently. Facts come from repo files; when in doubt the main specs in `openspec/specs/` win.
+While a change is in progress, its delta specs (`openspec/changes/<change>/specs/`) override the main specs
+they modify.
+
+- Behavior changes go through OpenSpec (`openspec-*` skills, `openspec/changes/<change>/`). Read
+  `docs/process/orchestration.md` before any step of a change.
+- Commits: Conventional Commits.
+- `git stash` (and pop/apply/drop) is forbidden for everyone. Git that deletes or discards anything needs the
+  human's explicit permission each time: `reset --hard`, `restore`, `checkout --`/`.`, `clean`, `rm`, force push
+  or remote delete, deleting branches/tags/remotes/worktrees, `gc`/`prune`/`filter-*`.
+- `scripts/agent-policy.json` lists those commands and the files agents must not edit. Agent hooks enforce it;
+  never work around it: hand the change or the command to the human.
+- Nobody acts on their own reading: anything unclear is a question to the human ("Scope discipline").
+- No secrets in code, logs or committed files.
+
+<!-- baseline:end precedence -->
+{{OWNER_RULES}}
+## Product
+
+<!-- The project writes here: what it is, who it is for, the invariants that never bend (determinism,
+     privacy, offline-first, licensing...). Keep it to facts a new agent needs before touching code. -->
+
+{{PROJECT_CONTEXT}}
+
+## Stack
+
+<!-- The project writes here: a table of layers and choices (runtime, framework, state, tooling) with the
+     pinned versions or the files that pin them. -->
+
+<!-- baseline:begin commands -->
+
+## Commands
+
+Tasks of `.baseline.json`, one command per ecosystem; `{...}` is an argument.
+
+{{COMMANDS}}
+
+<!-- baseline:end commands -->
+
+## Architecture
+
+<!-- The project writes here: the architecture style, the dependency rule, module or zone boundaries and
+     how they are enforced (lint rules, crate boundaries), naming rules and a pointer to ARCHITECTURE.md
+     (a short index) plus the `docs/architecture/*` files an agent reads on demand. -->
+
+## Security and data rules
+
+<!-- The project writes here: trust boundaries, secret handling, storage, input validation, network and
+     crypto rules. -->
+
+<!-- baseline:begin gates -->
+
+## Quality gates (never weaken)
+
+{{GATES}}
+- Never add a comment or attribute that turns a lint off, turn a rule off, raise a limit or exempt a path. A
+  needed exception is a human decision, recorded with reason and date in
+  `scripts/lint-suppressions/exceptions.json`. The `suppressions` task enforces it (hook, CI).
+- After editing a file, `sh scripts/check-file.sh <file>` must pass. Agent hooks run it; without hooks, run it
+  yourself. When it reports a finding, refactor before going on.
+
+<!-- baseline:end gates -->
+
+<!-- baseline:begin tdd -->
+
+## TDD and mutation testing
+
+1. RED: write the test from the spec scenario; run it; see it fail for the right reason (an assertion,
+   not a missing import). 2. GREEN: minimal code. 3. REFACTOR with tests green.
+
+- Quality over quantity: every test (and every mutant killed) must guard a real outcome a spec or
+  decision names; a test that would still pass if the behavior broke, or that only mirrors the code, is
+  not written. No tests added to raise counts or coverage.
+- One scenario at a time, one test per GIVEN/WHEN/THEN scenario, named after it. Never write code and
+  tests together; never tick a task whose red run was not observed.
+- In-memory fakes for ports, fake clock, no network in default tests. Tests pass in any order.
+- **Mutation testing** is run by hand, per area, with the `mutate` task. Mandatory for calculation code
+  (amounts, budgets, limits) and security code (secrets, signature verification, guardrails, permissions). Not
+  required for UI, thin adapters or table-generated output. Surviving mutants are fixed with tests, never ignored.
+
+<!-- baseline:end tdd -->
+
+<!-- baseline:begin done -->
+
+## Definition of done, git and CI
+
+- A task is DONE when the `check`, `test` and `leaks` tasks pass for what it touches, its spec scenarios are
+  covered and its checkbox in `tasks.md` is ticked only at 100%.
+- Behavior or config changes update `openspec/` or `docs/` in the same change.
+- Git hooks (on with `git config core.hooksPath .githooks`): pre-commit runs gitleaks and the format and lint of
+  what is staged; commit-msg checks Conventional Commits; pre-push runs gitleaks on the pushed commits. Never
+  bypass them (`--no-verify`).
+- CI runs one workflow on pull requests and pushes to main; its leak and suppression job never skips. It must fit
+  the CI plan the project pays for.
+- Releases, if any, go only through the version PR opened after main is green, and every behavior change adds a
+  change file when the project uses knope or changesets.
+
+<!-- baseline:end done -->
+
+<!-- baseline:begin scope -->
+
+## Scope discipline (every agent)
+
+1. The change artifacts (proposal, specs, design, tasks) and main specs are the only contract.
+2. No own readings: on any gap or conflict, STOP and report the exact question; the human answers, the answer is
+   recorded in the artifacts, then work resumes.
+3. No out-of-scope changes; never change surfaces the task does not own to make a test pass.
+4. Never weaken to pass: no skips, filters, lowered limits, removed assertions or edited goldens without
+   an explicit spec or human decision.
+5. Delegation follows `docs/process/orchestration.md` (prompt contents, proof of reading, tests/code
+   role split, progress records). One writer at a time; verify reports by their gate output, never by
+   re-running a check or suite that already passed on an unchanged tree.
+
+<!-- baseline:end scope -->

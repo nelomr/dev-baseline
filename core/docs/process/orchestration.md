@@ -8,7 +8,7 @@ parts they need through their prompt.
 - **Orchestrator** (main session): plans, delegates, verifies reports (see "No duplicate checks"), asks the human and
   records the answers. It never writes SDD artifacts, tests or production code. Its own writes are the
   progress records below and process documents the human asks for.
-- **Sub-agents** (plain Agent tool, `general-purpose`): each runs exactly one phase with its skill.
+- **Sub-agents** (when the agent has them; otherwise the main session runs each phase itself, one at a time): each runs exactly one phase with its skill.
 
 | Phase                                                       | Skill                     |
 | ----------------------------------------------------------- | ------------------------- |
@@ -44,33 +44,33 @@ is as secure and maintainable, the orchestrator switches to it and records why i
 
 ## Model and effort per task
 
-Every delegation sets `model` and `effort` from this table (human decision 2026-12-14); the choice is
-recorded in `progress/group-N.md`.
+Every delegation sets a model tier and an effort from this table; the choice is recorded in
+`progress/group-N.md`. The tier says how much reasoning the task needs, and the agent's own instructions name the
+model of each tier. An agent that cannot choose a model per task ignores the tier.
 
-| Task                                                                    | Model  | Effort |
-| ----------------------------------------------------------------------- | ------ | ------ |
-| Explore or search (read-only)                                           | Sonnet | medium |
-| Proposal, specs, design                                                 | Opus   | high   |
-| Docs, config, CI, tooling (single writer)                               | Sonnet | medium |
-| Mechanical edits (renames, formatting)                                  | Haiku  | low    |
-| Tests-only writer                                                       | Sonnet | high   |
-| Code-only writer                                                        | Sonnet | medium |
-| Tests or code in security or calculation areas (vault, signatures, ACL) | Opus   | high   |
-| Verify and group review                                                 | Opus   | high   |
-| Security or architecture audit (asked by the human)                     | Fable  | high   |
+| Task                                                                    | Tier     | Effort |
+| ----------------------------------------------------------------------- | -------- | ------ |
+| Explore or search (read-only)                                           | standard | medium |
+| Proposal, specs, design                                                 | deep     | high   |
+| Docs, config, CI, tooling (single writer)                               | standard | medium |
+| Mechanical edits (renames, formatting)                                  | light    | low    |
+| Tests-only writer                                                       | standard | high   |
+| Code-only writer                                                        | standard | medium |
+| Tests or code in security or calculation areas (vault, signatures, ACL) | deep     | high   |
+| Verify and group review                                                 | deep     | high   |
 
-Escalation: a task that fails verification twice re-runs one step higher (medium → high, Sonnet → Opus).
+Escalation: a task that fails verification twice re-runs one step higher (medium to high, standard to deep).
 
 ## Delegation prompt
 
 Every prompt contains:
 
-1. Proof of reading: the first two tool calls are `cat -n .claude/skills/<skill>/SKILL.md` and
-   `cat -n CLAUDE.md`, each a standalone Bash call (never chained or piped); the report quotes two lines
+1. Proof of reading: the first two tool calls are `cat -n .agents/skills/<skill>/SKILL.md` and
+   `cat -n AGENTS.md`, each a standalone Bash call (never chained or piped); the report quotes two lines
    of each by number. The orchestrator checks both before reading the report; a missing call rejects it.
 2. The change name, task ids, the files the agent may touch and the spec scenarios that are the contract.
 3. The `docs/architecture/*` files the task needs, by name (never "read all").
-4. The scope rules of CLAUDE.md section 8, quoted, including stop-and-report on any gap.
+4. The scope rules of AGENTS.md ("Scope discipline"), quoted, including stop-and-report on any gap.
 5. For writers: run `sh scripts/leaks.sh` (and the gates the task touches) before reporting; never commit or push.
    Never `git stash`. No git that deletes or discards anything (`reset --hard`, `restore`, `checkout --`,
    `clean`, `rm`, deleting branches/tags…) without the human's explicit permission.
@@ -111,19 +111,19 @@ Human decision 2026-12-14.
 1. Tests-only agent (edits only test files) writes the scenario tests.
    If the module under test does not exist yet, the code-only agent first adds a stub that only exports
    the signature with a neutral return value, so that the red comes from an assertion and not from a
-   missing import (CLAUDE.md section 6).
+   missing import (AGENTS.md ("TDD and mutation testing")).
 2. The orchestrator runs them, confirms red for the right reason (an assertion, not a missing import)
    and snapshots the hash of the test files.
 3. Code-only agent (never edits test files) makes them green.
-4. The orchestrator re-checks the test hash, runs the gates and, where CLAUDE.md section 6 requires it,
+4. The orchestrator re-checks the test hash, runs the gates and, where AGENTS.md ("TDD and mutation testing") requires it,
    the mutation run.
 
 ### Mutation runs
 
-- **What**: the areas CLAUDE.md section 6 makes mandatory (calculation and security code); tasks.md
+- **What**: the areas AGENTS.md ("TDD and mutation testing") makes mandatory (calculation and security code); tasks.md
   marks them. Never for UI, thin adapters, table-generated output or tasks without TDD.
 - **When**: once per marked task, after green and refactor, before the task is ticked. Scoped to what
-  the task changed (the per-area or in-diff form of the mutation commands in CLAUDE.md); a full-package
+  the task changed (the per-area or in-diff form of the mutation commands in AGENTS.md); a full-package
   run only at the group close if several tasks touched the same area.
 - **Who**: the orchestrator runs it (in the background, no other heavy run at the same time).
 - **Meaningful scope**: a mutation run targets logic that decides an outcome (validation, parsing,

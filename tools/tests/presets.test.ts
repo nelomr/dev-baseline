@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type { Manifest } from '../lib/manifest.ts';
 import { folderSource, repoSource } from '../lib/presets.ts';
@@ -40,5 +40,5 @@ test('guard: every source in the manifest exists and no OpenSpec skill is bundle
   const files = Object.values(manifest.modules).flatMap((m) => m.files.map((f) => f.src));
   assert.deepEqual(files.filter((src) => !existsSync(join(root, src))), []);
   assert.deepEqual(files.filter((src) => src.includes('skills/openspec')), []);
-  assert.equal(existsSync(join(root, 'core/.agents')), false);
+  assert.deepEqual(readdirSync(join(root, 'core/.agents/skills')), ['baseline-adopt']);
 });

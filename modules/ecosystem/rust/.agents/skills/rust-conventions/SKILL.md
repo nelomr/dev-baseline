@@ -3,7 +3,7 @@ name: rust-conventions
 description: Rust conventions and commands for this repository. Use for any work on .rs files, Cargo.toml or crates.
 ---
 
-Read the project's architecture docs named in `CLAUDE.md` section 3 before creating a crate or changing
+Read the project's architecture docs named in `AGENTS.md` ("Architecture") before creating a crate or changing
 module boundaries; use the glossary terms exactly.
 
 Commands:

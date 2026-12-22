@@ -1,0 +1,3 @@
+# Files that change the guard rails: with branch protection that requires a review from code owners, only their
+# owner can approve a change to them.
+# TODO(human): replace @OWNER with a GitHub user or team and remove the leading `# ` of each line.

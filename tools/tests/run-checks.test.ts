@@ -263,3 +263,24 @@ test('slot: reads the declared path, else the default one', () => {
     id: 'h', ok: false, detail: 'lefthook.yml is missing',
   });
 });
+
+const block = (text: string): string => `a\n<!-- baseline:begin x -->${text}<!-- baseline:end x -->\nb\n`;
+
+test('block: equal text passes whatever is outside; edited, missing or unclosed fails', () => {
+  const check: Check = { ...base, id: 'b', kind: 'block', path: 'f', src: 's', block: 'x' };
+  const ok = (target: string, source = block('rule')): boolean | undefined =>
+    runChecks([check], readerOf({ f: target }), sourceOf({ s: source }))[0]?.ok;
+  assert.equal(ok(`mine\n${block('rule')}more`), true);
+  assert.equal(ok(block('rules')), false);
+  assert.equal(ok('rule'), false);
+  assert.equal(ok('<!-- baseline:begin x -->rule'), false);
+  assert.equal(ok(block('filled'), block('{{GATES}}')), true);
+  assert.equal(ok('none', block('{{GATES}}')), false);
+  assert.equal(ok('<!-- baseline:begin x -->rule', block('{{GATES}}')), false);
+});
+
+test('max-bytes: counts bytes, not characters', () => {
+  const check: Check = { ...base, id: 'm', kind: 'max-bytes', path: 'f', max: 4 };
+  assert.equal(runChecks([check], readerOf({ f: 'éé' }), noSource)[0]?.ok, true);
+  assert.equal(runChecks([check], readerOf({ f: 'ééa' }), noSource)[0]?.ok, false);
+});

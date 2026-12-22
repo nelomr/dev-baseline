@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { idsOf, Repo } from './repo.ts';
+import { checkDir, idsOf, Repo } from './repo.ts';
+import { Sandbox } from './sandbox.ts';
 
 const NODE = 'node-ts';
 const RUST = 'rust';
@@ -50,11 +51,19 @@ const loosened: [id: string, path: string, from: string, to: string][] = [
   ['node-ts.hooks-path', 'package.json', 'core.hooksPath .githooks', 'core.hooksPath .husky'],
   ['core.check-file', 'scripts/check-file.sh', 'exit 1', 'exit 0'],
   ['core.hook-pre-commit-gitleaks', '.githooks/pre-commit', 'gitleaks git --pre-commit --staged', 'true'],
-  ['core.settings-deny-edit', '.claude/settings.json', '"Edit(/.baseline.json)"', '"Edit(/other.json)"'],
+  ['claude.settings-deny', '.claude/settings.json', '"Edit(/.baseline.json)"', '"Edit(/other.json)"'],
+  ['claude.settings-ask', '.claude/settings.json', '"Bash(git reset --hard*)"', '"Bash(git status)"'],
+  ['core.policy-paths', 'scripts/agent-policy.json', '".baseline.json"', '"other.json"'],
+  ['core.policy-script', 'scripts/agent-policy.sh', 'exit 3', 'exit 0'],
+  ['codex.pre-hook', '.codex/hooks/pre-tool-use.sh', 'exit 2', 'exit 0'],
+  ['codex.rules', '.codex/rules/baseline.rules', '["git", "stash"]', '["git", "status"]'],
+  ['antigravity.hook-script', '.agents/hooks/antigravity.sh', 'decide deny', 'decide allow'],
+  ['core.agents-md.scope', 'AGENTS.md', 'No own readings', 'Own readings'],
+  ['claude.imports-agents-md', 'CLAUDE.md', '@AGENTS.md', ''],
   ['core.gitleaks-config', '.gitleaks.toml', 'useDefault = true', 'useDefault = false'],
   ['core.openspec-config', 'openspec/config.yaml', 'skillsScope: project', 'skillsScope: global'],
   ['core.openspec-config', 'openspec/config.yaml', '[baseline, baseline-lite]', '[baseline]'],
-  ['core.skill-baseline-adopt', '.claude/skills/baseline-adopt/SKILL.md', 'Never weaken a gate', 'Weaken a gate'],
+  ['core.skill-baseline-adopt', '.agents/skills/baseline-adopt/SKILL.md', 'Never weaken a gate', 'Weaken a gate'],
   ['core.hook-commit-msg', '.githooks/commit-msg', 'commitlint', 'true'],
 ];
 
@@ -85,7 +94,7 @@ test('no-skills: a repo where OpenSpec installed nothing fails for each skill', 
     'core.skill-verify',
     'core.skill-sync',
     'core.skill-archive',
-    'core.skill-link-openspec',
+    'claude.skill-link',
   ]);
 });
 
@@ -114,4 +123,16 @@ test('waiver-expired: the check and its waiver both fail', (t) => {
   const run = repo.check();
   assert.equal(run.code, 1);
   assert.deepEqual(idsOf(run.lines('FAIL')), ['node-ts.mutate-script', 'waiver:node-ts.mutate-script']);
+});
+
+test('detected: a bare repo is audited without naming modules, as a report by severity', (t) => {
+  const box = new Sandbox(t);
+  box.write('Cargo.toml', '[workspace]\n');
+  box.write('.codex/config.toml', '');
+  const run = checkDir(box.dir);
+  assert.equal(run.code, 1);
+  assert.match(run.output, /^Modules \(detected\): core, codex, rust$/m);
+  const report = checkDir(box.dir, '--report').output;
+  assert.match(report, /^## Critical [^]*core\.hook-pre-commit-gitleaks[^]*^## Required [^]*^## Recommended [^]*^\| Policy \| codex \| Backstop \|$/m);
+  assert.doesNotMatch(report, /undefined/);
 });

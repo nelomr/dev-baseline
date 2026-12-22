@@ -1,6 +1,7 @@
 // Evaluates manifest checks against a target repo and its baseline sources.
 
-import type { Check, LimitCheck } from './manifest.ts';
+import { blockOf } from './blocks.ts';
+import type { BlockCheck, Check, LimitCheck } from './manifest.ts';
 import { commandsOf, readContract } from './contract.ts';
 import type { Contract } from './contract.ts';
 import { driftOf } from './openspec-drift.ts';
@@ -82,6 +83,12 @@ function evaluate(check: Exclude<Check, { kind: 'openspec-drift' | 'task' }>, re
       return jsonIncludes(content, check.path, check.pointer, check.values);
     case 'text-includes':
       return missingValues(check.values, (v) => content.includes(v), check.path);
+    case 'block':
+      return block(content, check, readSource);
+    case 'max-bytes': {
+      const bytes = new TextEncoder().encode(content).length;
+      return bytes <= check.max ? pass : fail(`${check.path} has ${bytes} bytes, max ${check.max}`);
+    }
     case 'max-lines':
       return maxLines(content, check.path, check.max);
     case 'limit':
@@ -92,6 +99,14 @@ function evaluate(check: Exclude<Check, { kind: 'openspec-drift' | 'task' }>, re
 function missingValues(values: readonly string[], has: (v: string) => boolean, path: string): Verdict {
   const missing = values.filter((value) => !has(value));
   return missing.length === 0 ? pass : fail(`${path} lacks: ${missing.join(', ')}`);
+}
+
+function block(content: string, check: BlockCheck, readSource: ReadSource): Verdict {
+  const expected = blockOf(readSource(check.src), check.block);
+  if (expected === undefined) throw new Error(`${check.src} has no block ${check.block}`);
+  const actual = blockOf(content, check.block);
+  if (actual === undefined) return fail(`${check.path} has no baseline block "${check.block}"`);
+  return expected.includes('{{') || actual === expected ? pass : fail(`${check.path} changes the baseline block "${check.block}"`);
 }
 
 function maxLines(content: string, path: string, max: number): Verdict {

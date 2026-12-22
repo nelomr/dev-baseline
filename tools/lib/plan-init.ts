@@ -4,6 +4,8 @@ import { formatJson } from './format-json.ts';
 import { extractBlock } from './gates.ts';
 import type { FileEntry, Manifest, Module } from './manifest.ts';
 import { mergePackageJson } from './package-json.ts';
+import { claudePermissions, codexRules, mergePolicies } from './policy.ts';
+import type { Policy } from './policy.ts';
 import { fillPlaceholders } from './placeholders.ts';
 import { renderCi } from './render-ci.ts';
 import { mergeSettings } from './settings.ts';
@@ -33,22 +35,35 @@ const SKILLS_PREFIX = '.agents/skills/';
 // Files built from the parts of several modules instead of one source.
 const COMPOSED: Record<string, (source: string, selected: readonly Module[], read: ReadSource) => string> = {
   '.claude/settings.json': (source, selected, read) => {
-    const parts = selected.flatMap((m) => (m.settingsFragment === null ? [] : [read(m.settingsFragment)]));
-    const merged = parts.map((p) => JSON.parse(p) as Settings).reduce(mergeSettings, JSON.parse(source) as Settings);
-    return JSON.stringify(merged, null, 2) + '\n';
+    const permissions = claudePermissions(policyOf(selected, read));
+    const parts: Settings[] = [{ permissions }, ...partsOf(selected, 'settingsFragment', read).map((p) => JSON.parse(p) as Settings)];
+    return JSON.stringify(parts.reduce(mergeSettings, JSON.parse(source) as Settings), null, 2) + '\n';
   },
-  '.gitignore': (source, selected, read) =>
-    [source, ...selected.flatMap((m) => (m.gitignore === undefined ? [] : [read(m.gitignore)]))].join('\n'),
-  'package.json': (source, selected, read) =>
-    mergePackageJson(source, selected.flatMap((m) => (m.packageJson === undefined ? [] : [read(m.packageJson)]))),
+  '.codex/rules/baseline.rules': (source, selected, read) => `${source}\n${codexRules(policyOf(selected, read))}`,
+  'scripts/agent-policy.json': (_, selected, read) => formatJson(policyOf(selected, read)),
+  '.github/CODEOWNERS': (source, selected, read) =>
+    source + policyOf(selected, read).paths.map((p) => `# /${p.replace(/\*\*$/, '')} @OWNER\n`).join(''),
+  '.gitignore': (source, selected, read) => [source, ...partsOf(selected, 'gitignore', read)].join('\n'),
+  'package.json': (source, selected, read) => mergePackageJson(source, partsOf(selected, 'packageJson', read)),
   '.github/workflows/ci.yml': (source, selected, read) => composeCi(source, selected, read),
 };
+
+function partsOf(selected: readonly Module[], key: 'settingsFragment' | 'gitignore' | 'packageJson' | 'policy' | 'rules', read: ReadSource): string[] {
+  return selected.flatMap((module) => {
+    const path = module[key];
+    return path === undefined || path === null ? [] : [read(path)];
+  });
+}
+
+function policyOf(selected: readonly Module[], read: ReadSource): Policy {
+  return mergePolicies(partsOf(selected, 'policy', read));
+}
 
 export function planInit(input: InitInput): InitPlan {
   const { manifest, modules, targetHas, readSource } = input;
   const selected = modules.map((name) => moduleOf(manifest, name));
   const tasks = tasksOf(selected);
-  const values = { ...input.values, ...valuesOf(selected, tasks, readSource) };
+  const values = { ...input.values, ...valuesOf(manifest, selected, tasks, readSource) };
   const writes = selected.flatMap((module) =>
     module.files.map((file) => ({
       dest: file.dest,
@@ -60,7 +75,7 @@ export function planInit(input: InitInput): InitPlan {
   const conflicts = writes.filter((w) => targetHas(w.dest)).map((w) => w.dest);
   return {
     writes: writes.filter((w) => !conflicts.includes(w.dest)),
-    links: skillLinks(writes.map((w) => w.dest)),
+    links: modules.includes('claude') ? skillLinks(writes.map((w) => w.dest)) : [],
     conflicts,
   };
 }
@@ -71,12 +86,14 @@ function moduleOf(manifest: Manifest, name: string): Module {
   return module;
 }
 
-function valuesOf(selected: readonly Module[], tasks: Tasks, readSource: ReadSource): Record<string, string> {
+function valuesOf(manifest: Manifest, selected: readonly Module[], tasks: Tasks, readSource: ReadSource): Record<string, string> {
   const gates = selected.flatMap((m) => (m.gates === undefined ? [] : [extractBlock(readSource(m.gates), 'GATES')]));
   const releases = selected.flatMap((m) => (m.release === undefined ? [] : [m.release]));
   return {
     GATES: gates.filter((text) => text !== '').join('\n'),
     COMMANDS: Object.entries(tasks).map(([name, task]) => `- \`${name}\`: ${[task].flat().map((c) => `\`${c}\``).join(', ')}`).join('\n'),
+    BASELINE_REPO: manifest.openspec.presets,
+    OWNER_RULES: partsOf(selected, 'rules', readSource).join(''),
     VERSIONED_FILES: releases.map((r) => JSON.stringify(r.versionFile)).join(', '),
     ...(releases[0] === undefined ? {} : { VERSION_COMMAND: releases[0].versionCommand }),
   };

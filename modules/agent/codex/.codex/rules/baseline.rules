@@ -1,0 +1,2 @@
+# Written by the baseline from scripts/agent-policy.json. Codex reads it only in trusted projects. Commands that a
+# prefix cannot express, such as `git push origin main --force`, are blocked by .codex/hooks/pre-tool-use.sh.

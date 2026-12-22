@@ -72,11 +72,15 @@ export class Repo {
   }
 
   check(...flags: string[]): CheckRun {
-    const run = spawnSync(process.execPath, ['tools/check.ts', this.dir, ...flags], { cwd: root, encoding: 'utf8' });
-    const all = run.stdout.split('\n');
-    const lines = (status: string): string[] => all.filter((line) => line.startsWith(`${status} `));
-    return { code: run.status, output: run.stdout + run.stderr, lines };
+    return checkDir(this.dir, ...flags);
   }
+}
+
+export function checkDir(dir: string, ...flags: string[]): CheckRun {
+  const run = spawnSync(process.execPath, ['tools/check.ts', dir, ...flags], { cwd: root, encoding: 'utf8' });
+  const all = run.stdout.split('\n');
+  const lines = (status: string): string[] => all.filter((line) => line.startsWith(`${status} `));
+  return { code: run.status, output: run.stdout + run.stderr, lines };
 }
 
 export function idsOf(lines: readonly string[]): string[] {

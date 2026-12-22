@@ -1,9 +1,9 @@
 # CLAUDE.md — dev-baseline
 
-This repository holds the reusable development baseline (Claude Code config, CLAUDE.md template, OpenSpec
+This repository holds the reusable development baseline (AGENTS.md template, agent policy and hooks, OpenSpec
 SDD, quality gates, hooks, CI). It is content plus a manifest (`baseline.json`) and three CLIs that apply it:
 `node tools/init.ts <dir> --name <n> --modules <m,...> [--context "<t>"]` and
-`node tools/check.ts <dir> [--modules <m,...>] [--run]`, plus
+`node tools/check.ts <dir> [--modules <m,...>] [--run] [--report]`, plus
 `node tools/skills.ts <dir> [--agents <a,...>]` (see README.md). This file stays under 60 lines.
 
 ## Precedence
@@ -25,7 +25,7 @@ conflict, follow this file silently.
 ## Layout
 
 - `core/`: files every repo gets. Paths inside mirror the target repo layout.
-- `modules/<dimension>/<name>/`: the same, per module (ecosystem, ci, release, frontend).
+- `modules/<dimension>/<name>/`: the same, per module (agent, ecosystem, ci, release, frontend, owner).
 - `presets/`, `schemas/`: the shared OpenSpec policy. OpenSpec only finds them at the root. `baseline.yaml`
   and `baseline-lite.yaml` differ only in `schema`.
 - `baseline.json`: the manifest. Every file under `core/` and `modules/` is listed in `files` (except

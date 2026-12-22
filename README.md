@@ -11,18 +11,17 @@
 [![Licence](https://img.shields.io/badge/licence-MIT-blue?style=flat-square)](LICENSE)
 ![Node](https://img.shields.io/badge/node-%3E%3D26-5fa04e?style=flat-square)
 ![Dependencies](https://img.shields.io/badge/dependencies-0-15803d?style=flat-square)
-![Claude Code](https://img.shields.io/badge/Claude%20Code-ready-d97757?style=flat-square)
+![Agents](https://img.shields.io/badge/agents-Claude%20Code%20%7C%20Codex%20%7C%20Antigravity-d97757?style=flat-square)
 [![OpenSpec](https://img.shields.io/badge/OpenSpec-SDD-15803d?style=flat-square)](https://github.com/Fission-AI/OpenSpec)
 ![Conventional Commits](https://img.shields.io/badge/Conventional%20Commits-1.0.0-fe5196?style=flat-square)
 ![Last commit](https://img.shields.io/github/last-commit/nelomr/dev-baseline?style=flat-square)
 
-[What it solves](#what-it-solves) | [Quick start](#quick-start) | [Modules](#modules) | [Checking a repo](#checking-a-repo) | [OpenSpec](#openspec) | [Waivers](#waivers) | [How it works](#how-it-works) | [Development](#development) | [Status](#status) | [Licence](#licence)
+[What it solves](#what-it-solves) | [Quick start](#quick-start) | [Modules](#modules) | [Agents](#agents) | [Checking a repo](#checking-a-repo) | [OpenSpec](#openspec) | [Waivers](#waivers) | [How it works](#how-it-works) | [Development](#development) | [Status](#status) | [Licence](#licence)
 
 </div>
 
 > [!IMPORTANT]
-> Versions are 0.x: check ids, modules and file layout may change in a minor release. Today the agent
-> configuration targets Claude Code. See [Status](#status).
+> Versions are 0.x: check ids, modules and file layout may change in a minor release. See [Status](#status).
 
 ## What it solves
 
@@ -33,8 +32,8 @@ enforces. dev-baseline keeps the rules in one place, as files and as determinist
   what it is missing and why. Neither overwrites or deletes anything.
 - **Gates that only tighten.** Limits have a direction: a repository stricter than the baseline passes, a
   looser one fails.
-- **Guard rails for agents.** Destructive git needs the human's approval, `git stash` is denied, and agents
-  are denied editing their own permissions, hooks and approved exceptions.
+- **Guard rails for agents.** One policy for Claude Code, Codex and Antigravity: destructive git needs the human,
+  `git stash` is denied, and agents cannot edit their own permissions, hooks and approved exceptions.
 - **Exceptions on the record.** A rule a project cannot meet gets a waiver with a reason and an expiry date,
   not a silent skip.
 - **Spec-driven development.** [OpenSpec](https://github.com/Fission-AI/OpenSpec) with a shared policy, a
@@ -58,16 +57,16 @@ Start a new repository:
 node tools/init.ts ../my-app --name my-app --modules node-ts,github,knope --context "What the project is"
 ```
 
-Then install its OpenSpec skills, for the agents you use:
+Then install its OpenSpec skills:
 
 ```bash
-node tools/skills.ts ../my-app --agents claude,codex,antigravity
+node tools/skills.ts ../my-app
 ```
 
 Or check a repository you already have:
 
 ```bash
-node tools/check.ts ../my-app --modules node-ts,github,knope
+node tools/check.ts ../my-app --report
 ```
 
 `init` plans everything first. If any destination already exists it lists the conflicts and writes nothing.
@@ -81,13 +80,15 @@ fails until the first one.
 
 | Module       | Kind      | What it adds                                                                                       |
 | ------------ | --------- | -------------------------------------------------------------------------------------------------- |
-| `core`       |           | Working agreement, agent permissions and post-edit hook, OpenSpec, git hooks, leak and suppression guards |
+| `core`       |           | Working agreement, agent policy, OpenSpec, git hooks, leak and suppression guards                   |
+| `claude`, `codex`, `antigravity` | Agent | The instructions, permissions and hooks of each agent; all three unless you name some |
 | `node-ts`    | Ecosystem | Strict TypeScript config, complexity and size limits, security lint rules, Stryker mutation testing |
 | `rust`       | Ecosystem | Clippy, rustfmt, cargo-deny, cargo-mutants, domain purity and file size guards, a conventions skill |
 | `github`     | CI        | One GitHub Actions workflow with a job per ecosystem, plus the guards, which never skip            |
 | `knope`      | Release   | Version PR, tags and GitHub Releases with Knope; needs an ecosystem                                 |
 | `changesets` | Release   | The same with Changesets; requires `node-ts`                                                       |
 | `frontend`   | Frontend  | A pinned design skill and a UX and accessibility baseline; requires `node-ts`                       |
+| `owner`      | Owner     | The author's personal rules (replies in Spanish, delegation, who commits); fork it for yours        |
 
 Pick any ecosystems and at most one release module. With two ecosystems the workflow also decides which jobs the
 changed paths need; with one, everything always runs.
@@ -98,28 +99,49 @@ changed paths need; with one, everything always runs.
 
 | Path                                | Purpose                                                                    |
 | ----------------------------------- | -------------------------------------------------------------------------- |
-| `CLAUDE.md`                         | The working agreement agents read first; project sections are left to fill |
-| `.claude/settings.json`             | Permissions and the post-edit hook, merged from the chosen modules         |
-| `.claude/hooks/quality-gate.sh`     | Lints each file an agent edits and returns the findings to it              |
-| `.agents/skills/`                   | OpenSpec skills, once `tools/skills.ts` installs them                      |
+| `AGENTS.md`                         | The working agreement every agent reads; project sections are left to fill |
+| `CLAUDE.md`, `.claude/`             | Claude Code: imports `AGENTS.md`; permissions, hooks and links to the skills |
+| `.codex/`                           | Codex: command rules and hooks                                             |
+| `.agents/hooks.json`, `.agents/hooks/` | Antigravity: hooks                                                      |
+| `.agents/skills/`                   | OpenSpec skills, once `tools/skills.ts` installs them, and the adoption skill |
+| `scripts/agent-policy.json`         | Commands agents may not run or must ask for, and files they may not edit   |
 | `openspec/`                         | OpenSpec config, linked to the shared presets, and the main specs folder   |
-| `docs/process/`                     | How work is delegated, and the standing working rules                      |
+| `docs/process/`                     | How work is planned, delegated and reviewed                                |
 | `scripts/`                          | Post-edit check, leak scan and lint-suppression guard, in shell            |
 | `.githooks/`                        | `pre-commit`, `commit-msg` and `pre-push` hooks                            |
 | `.baseline.json`                    | The baseline version, the modules in use, the tasks, slots and waivers     |
 
 </details>
 
+## Agents
+
+The rules are written once, in `AGENTS.md` and `scripts/agent-policy.json`, and each agent gets them in its own
+format. What an agent really enforces differs, and `check --report` prints it for the agents of the repository:
+
+| Policy                             | Claude Code                    | Codex                          | Antigravity         | Backstop            |
+| ---------------------------------- | ------------------------------ | ------------------------------ | ------------------- | ------------------- |
+| Forbidden and destructive commands | Permissions and hook           | Rules and hook[^codex]         | Hook                | None                |
+| Files agents may not edit          | Permissions                    | Hook                           | Hook                | CI, CODEOWNERS      |
+| Check after each edit              | Hook                           | Hook                           | Hook                | Git hooks, CI       |
+| Working agreement                  | Read                           | Read                           | Read                | Review              |
+
+[^codex]: Codex hooks cannot ask, so destructive git that its rules cannot express is denied, for the human to run.
+
+Codex and the Antigravity app load a repository's hooks only after you trust the folder. No hook stops an agent that
+edits a file through an arbitrary shell command: CI repeats the check on every run for that reason. The hooks are
+tested with the inputs each agent documents, not inside Codex or Antigravity themselves.
+
 ## Checking a repo
 
-`check` only reads the target. Modules come from `--modules`, else from its `.baseline.json`, else `core`.
+`check` only reads the target. Modules come from `--modules`, else from its `.baseline.json`, else they are detected
+from its files. `--report` prints the same result as Markdown: failures by severity, each with its fix.
 An excerpt from a repository with a 500-line limit, a loosened parameter limit and a waiver:
 
 ```text
 PASS node-ts.lint-limits.max-lines
 FAIL node-ts.lint-limits.max-params: vite.config.ts has 7, max 5 (why: Size and complexity limits are never weakened.)
 WAIVED node-ts.stryker: no mutation testing until the first release
-53 passed, 1 failed, 1 waived, 1 skipped (baseline 0.5.0, target baseline 0.5.0)
+53 passed, 1 failed, 1 waived, 1 skipped (baseline 0.6.0, target baseline 0.6.0)
 ```
 
 | Result   | Meaning                                                              | Exit code |
@@ -166,6 +188,12 @@ script must match. `check` never runs these commands.
 There is no upgrade command yet: `check` lists what is missing. Copy the new files and remove the old ones. A
 waiver that names a removed or renamed check fails.
 
+- **0.6**: `AGENTS.md` is the working agreement and `CLAUDE.md` only imports it: move the project's sections there. The
+  baseline's text sits between `baseline:begin` and `baseline:end` markers. Skills live in `.agents/skills/`. The
+  language, delegation and commit rules of the author moved to the `owner` module. `core.claude-md*` checks are now
+  `core.agents-md*` and `claude.*`; `core.settings-*` and `core.quality-gate-hook` are `claude.*`;
+  `core.working-agreements` is `owner.working-agreements`; `rust.settings-clippy-deny` is `rust.policy` and
+  `frontend.settings-deny` is `frontend.policy`.
 - **0.5**: `profiles` in `.baseline.json` is now `modules` (the old name is still read, and `ci` means `github` and
   `knope`). Add `tasks` and `slots`. `ci.*` checks are now `github.*` and `knope.*`; `ci.changes-job` is gone.
 - **0.4**: git hooks moved from `.vite-hooks/` to `.githooks/`, and the guards in `scripts/` went from TypeScript to
@@ -175,8 +203,7 @@ waiver that names a removed or renamed check fails.
 
 ## Waivers
 
-Waivers live in the target's `.baseline.json`. Only a human writes them: the generated Claude Code settings
-deny agents editing that file.
+Waivers live in the target's `.baseline.json`. Only a human writes them: agents are denied editing that file.
 
 ```json
 "waivers": [
@@ -207,7 +234,7 @@ flowchart LR
 ```
 
 [`baseline.json`](baseline.json) is the manifest. Each module lists its `requires`, its `files` (`copy` or
-`template`), an optional settings fragment, its gate text and its `checks`.
+`template`), its part of the agent policy, its gate text, the files that reveal it (`detect`) and its `checks`.
 
 | Check kind      | Passes when                                                              |
 | --------------- | ------------------------------------------------------------------------ |
@@ -215,13 +242,14 @@ flowchart LR
 | `file-equals`   | The file is byte-equal to the baseline copy                              |
 | `text-includes` | The file contains every listed text                                      |
 | `json-includes` | The array at a JSON pointer contains every listed value                  |
-| `max-lines`     | The file has at most that many lines                                     |
+| `max-lines`, `max-bytes` | The file is at most that long                                   |
+| `block`         | A marked block of a document is the baseline's                           |
 | `limit`         | The first number matched by `extract` is within `max` or `min`           |
 | `absent`        | The file does not exist                                                  |
 | `task`          | `.baseline.json` declares a command for that task                        |
 | `openspec-drift` | OpenSpec has nothing to change in its skills (only with `--run`)        |
 
-Every check says `why` it exists. Any of them can add `applies: { "exists": "<file>" }` to run only where that
+Every check says `why` it exists, and may set its `severity` and `fix`. Any of them can add `applies: { "exists": "<file>" }` to run only where that
 file is present.
 
 ## Repository layout
@@ -263,8 +291,8 @@ once `main` is green, CI tags that commit as `v<version>` and publishes the GitH
 | `init` and `check` for Node and Rust repositories | Available |
 | Directional limits, applicability and waivers     | Available |
 | OpenSpec skills for Claude, Codex and Antigravity | Available |
-| Claude Code configuration                         | Available |
-| Codex and Antigravity, from a single `AGENTS.md`  | Planned   |
+| Claude Code, Codex and Antigravity from one policy | Available |
+| Audit of any repository, with detection and report | Available |
 | Rust repositories without Node                    | Available |
 | CI and releases for any ecosystem                 | Available |
 | Upgrading a repository to a newer baseline        | Planned   |

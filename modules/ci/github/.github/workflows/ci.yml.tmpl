@@ -1,6 +1,6 @@
 name: CI
 
-# One workflow per commit. Linux only: keep it inside the CI plan the project pays for (CLAUDE.md section 7).
+# One workflow per commit. Linux only: keep it inside the CI plan the project pays for (AGENTS.md, "Definition of done").
 # No workflow_dispatch: "Re-run failed jobs" re-runs the failed jobs and the jobs that need them.
 on:
   pull_request:
@@ -54,4 +54,24 @@ jobs:
           ./gitleaks git --redact --no-banner --config .gitleaks.toml --log-opts="$range"
       - name: Look for lint suppressions
         run: sh scripts/lint-suppressions.sh
+
+  # The same check as `node tools/check.ts`, with the baseline version this repository names. It fails on an expired
+  # waiver, an edited guard or a missing rule. It reads files only and runs nothing of this repository.
+  baseline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      - name: Check this repository against its baseline
+        run: |
+          version=$(jq -er .version .baseline.json)
+          git clone --quiet --depth 1 --branch "v$version" {{BASELINE_REPO}} "$RUNNER_TEMP/dev-baseline"
+          node "$RUNNER_TEMP/dev-baseline/tools/check.ts" . --report
 {{CI_RELEASE}}

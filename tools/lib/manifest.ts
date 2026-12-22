@@ -1,8 +1,14 @@
 // Manifest types (baseline.json shape) and the typed errors raised while reading it.
 
+export type Severity = 'critical' | 'required' | 'recommended';
+
 export interface CheckBase {
   id: string;
   why: string;
+  // `required` when absent.
+  severity?: Severity;
+  // How to meet it, when the kind of check does not say enough.
+  fix?: string;
   // A path in the target, or `slot:<name>` for one the project may move (`.baseline.json` `slots`).
   path: string;
   // The check runs only when this file exists in the target; otherwise it is skipped.
@@ -58,6 +64,18 @@ export interface TaskCheck extends CheckBase {
   name: string;
 }
 
+// A baseline block of a document. It must equal the one in `src`, or only exist when that one has placeholders.
+export interface BlockCheck extends CheckBase {
+  kind: 'block';
+  src: string;
+  block: string;
+}
+
+export interface MaxBytesCheck extends CheckBase {
+  kind: 'max-bytes';
+  max: number;
+}
+
 export type Check =
   | FileExistsCheck
   | FileEqualsCheck
@@ -67,7 +85,9 @@ export type Check =
   | AbsentCheck
   | LimitCheck
   | OpenspecDriftCheck
-  | TaskCheck;
+  | TaskCheck
+  | BlockCheck
+  | MaxBytesCheck;
 
 export interface FileEntry {
   src: string;
@@ -79,10 +99,17 @@ export interface Module {
   // core, ecosystem, ci, release, frontend...
   dimension: string;
   requires: string[];
+  // The repository uses this module when one of these paths exists.
+  detect?: string[];
   // Dimensions that need at least one chosen module.
   needs?: string[];
   files: FileEntry[];
+  // Claude Code settings this module adds, besides the permissions, which come from the policy.
   settingsFragment: string | null;
+  // Part of the agent policy (`tools/lib/policy.ts`).
+  policy?: string;
+  // Rules added to AGENTS.md after the precedence block.
+  rules?: string;
   gates?: string;
   // Lines this module adds to the core .gitignore.
   gitignore?: string;
@@ -96,6 +123,13 @@ export interface Module {
   checks: Check[];
 }
 
+// How each agent enforces a policy, and what catches it when the agent does not.
+export interface Enforcement {
+  policy: string;
+  levels: Record<string, string>;
+  backstop: string;
+}
+
 export interface Manifest {
   version: string;
   // The exact OpenSpec CLI version, and the repository that holds `presets/` and `schemas/`.
@@ -103,6 +137,7 @@ export interface Manifest {
   placeholders: string[];
   slots: Record<string, string>;
   aliases: Record<string, string[]>;
+  enforcement: Enforcement[];
   modules: Record<string, Module>;
 }
 

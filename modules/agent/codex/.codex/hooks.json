@@ -1,0 +1,29 @@
+{
+  "description": "Guard rails of this repository. They run only when the project is trusted in Codex.",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|apply_patch|Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"$(git rev-parse --show-toplevel)/.codex/hooks/pre-tool-use.sh\" || exit 2",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "apply_patch|Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"$(git rev-parse --show-toplevel)/.codex/hooks/post-tool-use.sh\"",
+            "timeout": 120
+          }
+        ]
+      }
+    ]
+  }
+}

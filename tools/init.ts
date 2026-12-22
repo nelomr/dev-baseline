@@ -5,6 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, lstatSync, mkdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
+import { withAgents } from './lib/detect.ts';
 import type { Manifest } from './lib/manifest.ts';
 import { resolveModules } from './lib/modules.ts';
 import { planInit } from './lib/plan-init.ts';
@@ -38,7 +39,9 @@ if (targetArg === undefined || flags.name === undefined || chosen === undefined)
 const target = resolve(targetArg);
 
 const manifest = JSON.parse(readFileSync(join(root, 'baseline.json'), 'utf8')) as Manifest;
-const modules = orExit(() => resolveModules(manifest, chosen.split(',').filter((name) => name !== '')));
+const requested = chosen.split(',').filter((name) => name !== '');
+// Every agent the baseline supports, unless some are named.
+const modules = orExit(() => resolveModules(manifest, withAgents(manifest, requested, Object.keys(manifest.modules))));
 const plan = planInit({
   manifest,
   modules,
@@ -121,6 +124,6 @@ function report(done: InitPlan): void {
   const node = done.writes.some((w) => w.dest === 'package.json');
   console.log('  1. git init (in the target)');
   console.log(`  2. ${node ? 'pnpm install (also turns the git hooks on)' : 'git config core.hooksPath .githooks (turns the git hooks on)'}`);
-  console.log(`  3. node tools/skills.ts ${target} --agents claude (installs the OpenSpec skills)`);
+  console.log(`  3. node tools/skills.ts ${target} (installs the OpenSpec skills)`);
   console.log('  4. fill the TODO(human) markers: grep -rn "TODO(human)" .');
 }
