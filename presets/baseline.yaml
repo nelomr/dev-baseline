@@ -21,10 +21,12 @@ rules:
   design:
     - Respect the project's dependency rule (AGENTS.md, "Architecture") and say where each new module lives.
     - Name the pattern used for each new structure and list the architecture docs read.
+    - When the change touches anything a person sees and the repository has the interface-rules skill, design texts, views and states against it; a rule that cannot be kept is a question to the human.
     - Add a Mermaid sequence diagram only when the change introduces a cross-module flow or a security-critical order (payment, signing, verification); no other hand-drawn diagrams.
   tasks:
     - Forecast the 400-line review budget per task group (a guide, not a limit).
     - Name per task group the docs an implementer must read (only those needed).
+    - When a task touches anything a person sees and the repository has the interface-rules skill, name it among the docs to read.
     - Mark tasks in calculation or security areas as requiring a mutation run.
 
 operations:
@@ -34,6 +36,7 @@ operations:
       - Orchestrated per docs/process/orchestration.md (tests-only and code-only writers).
       - Keep the "Resume for the next session" block of apply-progress.md current at every step (max 8 KB).
       - Run the gates of AGENTS.md before ticking a task.
+      - Anything a person sees follows .agents/skills/interface-rules/SKILL.md when it exists; report each rule not kept, with its reason.
   archive:
     guidance:
       - Sync specs before archiving and summarize the outcome.

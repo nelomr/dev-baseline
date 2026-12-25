@@ -89,7 +89,7 @@ fails until the first one.
 | `github`     | CI        | One GitHub Actions workflow with a job per ecosystem, plus the guards, which never skip            |
 | `knope`      | Release   | Version PR, tags and GitHub Releases with Knope; needs an ecosystem                                 |
 | `changesets` | Release   | The same with Changesets; requires `node-ts`                                                       |
-| `frontend`   | Frontend  | A pinned design skill and a UX and accessibility baseline; requires `node-ts`                       |
+| `frontend`   | Frontend  | A pinned design skill, numbered interface rules and a UX and accessibility baseline; requires `node-ts` |
 | `owner`      | Owner     | The author's personal rules (replies in Spanish, delegation, who commits); fork it for yours        |
 
 Pick any ecosystems and at most one release module. With two ecosystems the workflow also decides which jobs the

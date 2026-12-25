@@ -88,6 +88,9 @@ Every prompt contains:
 6. The report lists every decision not taken verbatim from the artifacts (expected: none).
 7. For gap-review, explore and propose agents: every option they write passes the "Proposal check"
    above, with its evidence.
+8. When the task touches anything a person sees and `.agents/skills/interface-rules/SKILL.md` exists:
+   that skill too, read like the phase skill; writers and reviewers report rule by rule against captures,
+   and the orchestrator checks the captures itself before accepting.
 
 ## Apply: gap review per group
 

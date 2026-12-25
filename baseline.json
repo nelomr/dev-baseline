@@ -1612,6 +1612,11 @@
           "src": "modules/frontend/.agents/skills/impeccable/reference/visualize.md",
           "dest": ".agents/skills/impeccable/reference/visualize.md",
           "mode": "copy"
+        },
+        {
+          "src": "modules/frontend/.agents/skills/interface-rules/SKILL.md",
+          "dest": ".agents/skills/interface-rules/SKILL.md",
+          "mode": "copy"
         }
       ],
       "settingsFragment": "modules/frontend/.claude/settings.frontend.json",
@@ -1636,6 +1641,12 @@
           "kind": "file-exists",
           "path": ".agents/skills/impeccable/LICENSE",
           "why": "The skill's licence travels with it."
+        },
+        {
+          "id": "frontend.interface-rules",
+          "kind": "file-exists",
+          "path": ".agents/skills/interface-rules/SKILL.md",
+          "why": "Interface work is written and reviewed against one set of numbered rules."
         },
         {
           "id": "frontend.policy",
